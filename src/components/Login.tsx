@@ -24,10 +24,11 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
     e.preventDefault();
     setError('');
 
+    const cleanReg = regNumber.trim();
     const MAX_ATTEMPTS = 5;
     const LOCKOUT_DURATION = 15 * 60 * 1000;
-    const lockoutKey = `lockout_${regNumber}`;
-    const attemptsKey = `attempts_${regNumber}`;
+    const lockoutKey = `lockout_${cleanReg}`;
+    const attemptsKey = `attempts_${cleanReg}`;
     const lockoutTime = localStorage.getItem(lockoutKey);
 
     if (lockoutTime && Date.now() < parseInt(lockoutTime)) {
@@ -38,12 +39,12 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
 
     localStorage.removeItem('jirvi_saved_password');
     if (rememberMe) {
-      localStorage.setItem('jirvi_saved_reg', regNumber);
+      localStorage.setItem('jirvi_saved_reg', cleanReg);
     } else {
       localStorage.removeItem('jirvi_saved_reg');
     }
 
-    if (regNumber === 'REG-ADMIN-2026') {
+    if (cleanReg.toUpperCase() === 'REG-ADMIN-2026') {
       const isValidAdmin = await compare(password, '$2b$10$dH1kydb21BVMDG/khog4velymZr.CYZ5eI8g8Byr79iMfdL5.dFAS');
       if (isValidAdmin) {
         sessionStorage.clear();
@@ -77,11 +78,11 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
       let docSnap = null;
       let roleToSet = 'student';
       
-      if (regNumber.startsWith('TEA-')) {
-        docSnap = await authenticateTeacher(regNumber, password);
+      if (cleanReg.toUpperCase().startsWith('TEA-')) {
+        docSnap = await authenticateTeacher(cleanReg, password);
         roleToSet = 'teacher';
       } else {
-        docSnap = await authenticateStudent(regNumber, password);
+        docSnap = await authenticateStudent(cleanReg, password);
       }
       
       if (!docSnap) {
@@ -98,15 +99,16 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
         return;
       } else {
         const userData = docSnap.data();
+        const canonicalReg = userData.regNumber || cleanReg;
         sessionStorage.clear();
-        sessionStorage.setItem('jirvi_student_reg', regNumber);
+        sessionStorage.setItem('jirvi_student_reg', canonicalReg);
         sessionStorage.setItem('jirvi_student_id', docSnap.id);
         sessionStorage.setItem('jirvi_role', roleToSet);
         localStorage.removeItem(attemptsKey);
         localStorage.removeItem(lockoutKey);
         
         if (rememberMe) {
-          localStorage.setItem('jirvi_student_reg', regNumber);
+          localStorage.setItem('jirvi_student_reg', canonicalReg);
           localStorage.setItem('jirvi_student_id', docSnap.id);
           localStorage.setItem('jirvi_role', roleToSet);
         } else {
@@ -114,12 +116,12 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
           localStorage.removeItem('jirvi_student_id');
           localStorage.removeItem('jirvi_role');
         }
-        logActivity('Login', `${roleToSet === 'teacher' ? 'Teacher' : 'Student'} ${userData.fullName} logged in.`, regNumber, roleToSet);
+        logActivity('Login', `${roleToSet === 'teacher' ? 'Teacher' : 'Student'} ${userData.fullName} logged in.`, canonicalReg, roleToSet);
         setRole(roleToSet);
       }
     } catch (err: any) {
       console.error(err);
-      setError('Login failed. Please try again.');
+      setError(err?.message ? `Login error: ${err.message}` : 'Login failed. Please try again.');
     } finally {
       setLoading(false);
     }

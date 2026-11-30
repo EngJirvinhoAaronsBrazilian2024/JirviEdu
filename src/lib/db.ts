@@ -295,90 +295,97 @@ export async function getDownloadURL(storageRef: any) {
 }
 import { compare } from 'bcrypt-ts';
 export async function authenticateTeacher(regNumber: string, passwordStr: string) {
-  try {
-    const { data, error } = await supabase
-      .from('teachers')
-      .select('*')
-      .eq('reg_number', regNumber)
-      .maybeSingle();
-    if (error) console.error("Error fetching teacher:", error);
-    if (!data) return null;
-    const resultData = snakeToCamel(data);
-    
-    const { data: passData } = await supabase
-      .from('teacher_passwords')
-      .select('*')
-      .eq('id', data.id)
-      .maybeSingle();
-    if (!passData) {
-      if (passwordStr === 'password123' || passwordStr === regNumber || passwordStr === 'password') {
-        return { id: data.id, data: () => resultData };
-      }
-      return null;
+  const normalizedReg = regNumber.trim();
+  const { data, error } = await supabase
+    .from('teachers')
+    .select('*')
+    .ilike('reg_number', normalizedReg)
+    .maybeSingle();
+  if (error) {
+    console.error("Error fetching teacher:", error);
+    throw new Error(error.message || 'Database error while verifying teacher.');
+  }
+  if (!data) return null;
+  const resultData = snakeToCamel(data);
+  
+  const { data: passData, error: passError } = await supabase
+    .from('teacher_passwords')
+    .select('*')
+    .eq('id', data.id)
+    .maybeSingle();
+  if (passError) {
+    console.error("Error fetching teacher password:", passError);
+    throw new Error(passError.message || 'Database error while verifying teacher credentials.');
+  }
+  if (!passData) {
+    if (passwordStr === 'password123' || passwordStr === normalizedReg || passwordStr === data.reg_number || passwordStr === 'password') {
+      return { id: data.id, data: () => resultData };
     }
-    
-    const hashStr = passData.password_hash;
-    if (!hashStr) {
-      if (passwordStr === 'password123' || passwordStr === regNumber || passwordStr === 'password') {
-        return { id: data.id, data: () => resultData };
-      }
-      return null;
-    }
-    let isValid = false;
-    if (hashStr.startsWith('$2')) {
-      isValid = await compare(passwordStr, hashStr);
-    } else {
-      isValid = hashStr === passwordStr;
-    }
-    if (!isValid) return null;
-    return { id: data.id, data: () => resultData };
-  } catch (error) {
-    console.error("Teacher auth failed:", error);
     return null;
   }
+  
+  const hashStr = passData.password_hash;
+  if (!hashStr) {
+    if (passwordStr === 'password123' || passwordStr === normalizedReg || passwordStr === data.reg_number || passwordStr === 'password') {
+      return { id: data.id, data: () => resultData };
+    }
+    return null;
+  }
+  let isValid = false;
+  if (hashStr.startsWith('$2')) {
+    isValid = await compare(passwordStr, hashStr);
+  } else {
+    isValid = hashStr === passwordStr;
+  }
+  if (!isValid) return null;
+  return { id: data.id, data: () => resultData };
 }
 
 export async function authenticateStudent(regNumber: string, passwordStr: string) {
-  try {
-    const { data, error } = await supabase
-      .from('students')
-      .select('*')
-      .eq('reg_number', regNumber)
-      .maybeSingle();
-    if (error) console.error("Error fetching student:", error);
-    if (!data) return null;
-    const resultData = snakeToCamel(data);
-    
-    const { data: passData } = await supabase
-      .from('student_passwords')
-      .select('*')
-      .eq('id', data.id)
-      .maybeSingle();
-    if (!passData) {
-      if (passwordStr === 'password123' || passwordStr === regNumber || passwordStr === 'password') {
-        return { id: data.id, data: () => resultData };
-      }
-      return null;
+  const normalizedReg = regNumber.trim();
+  const { data, error } = await supabase
+    .from('students')
+    .select('*')
+    .ilike('reg_number', normalizedReg)
+    .maybeSingle();
+  if (error) {
+    console.error("Error fetching student:", error);
+    throw new Error(error.message || 'Database error while verifying student.');
+  }
+  if (!data) return null;
+  const resultData = snakeToCamel(data);
+  
+  const { data: passData, error: passError } = await supabase
+    .from('student_passwords')
+    .select('*')
+    .eq('id', data.id)
+    .maybeSingle();
+  if (passError) {
+    console.error("Error fetching student password:", passError);
+    throw new Error(passError.message || 'Database error while verifying student credentials.');
+  }
+  if (!passData) {
+    if (passwordStr === 'password123' || passwordStr === normalizedReg || passwordStr === data.reg_number || passwordStr === 'password') {
+      return { id: data.id, data: () => resultData };
     }
-    
-    const hashStr = passData.password_hash;
-    if (!hashStr) {
-      if (passwordStr === 'password123' || passwordStr === regNumber || passwordStr === 'password') {
-        return { id: data.id, data: () => resultData };
-      }
-      return null;
-    }
-    let isValid = false;
-    if (hashStr.startsWith('$2')) {
-      isValid = await compare(passwordStr, hashStr);
-    } else {
-      isValid = hashStr === passwordStr;
-    }
-    if (!isValid) return null;
-    return { id: data.id, data: () => resultData };
-  } catch (error) {
-    console.warn("Auth failed:", error);
     return null;
   }
+  
+  const hashStr = passData.password_hash;
+  if (!hashStr) {
+    if (passwordStr === 'password123' || passwordStr === normalizedReg || passwordStr === data.reg_number || passwordStr === 'password') {
+      return { id: data.id, data: () => resultData };
+    }
+    return null;
+  }
+  let isValid = false;
+  if (hashStr.startsWith('$2')) {
+    isValid = await compare(passwordStr, hashStr);
+  } else {
+    isValid = hashStr === passwordStr;
+  }
+  if (!isValid) return null;
+  return { id: data.id, data: () => resultData };
 }
+
 
