@@ -4,6 +4,7 @@ import { Module, Teacher } from '../../types';
 import { BookOpen, Video, Users, Clock, Calendar, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
+import { CardGridSkeleton } from '../Skeleton';
 
 export default function TeacherDashboard({ teacher }: { teacher: Teacher | null }) {
   const [modules, setModules] = useState<Module[]>([]);
@@ -60,8 +61,12 @@ export default function TeacherDashboard({ teacher }: { teacher: Teacher | null 
 
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+      <div className="space-y-6 max-w-7xl mx-auto">
+        <div className="space-y-2">
+          <div className="h-9 w-64 rounded-xl bg-[var(--border-subtle)]/80 animate-pulse" />
+          <div className="h-4 w-80 rounded-xl bg-[var(--border-subtle)]/80 animate-pulse" />
+        </div>
+        <CardGridSkeleton count={4} />
       </div>
     );
   }

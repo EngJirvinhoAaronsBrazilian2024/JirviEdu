@@ -3,13 +3,24 @@ import { hash } from 'bcrypt-ts';
 import { db, storage } from '../../lib/db';
 import { doc, updateDoc, authenticateStudent } from '../../lib/db';
 import { ref, uploadBytes, getDownloadURL } from '../../lib/db';
-import { Loader2, Camera, Mail, Lock, CheckCircle, AlertCircle, Save, User, ShieldCheck } from 'lucide-react';
+import { Loader2, Camera, Mail, Lock, CheckCircle, AlertCircle, Save, User, ShieldCheck, CreditCard } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Student } from '../../types';
 import { isStrongPassword } from '../../lib/security';
 import { motion, AnimatePresence } from 'motion/react';
 import clsx from 'clsx';
+import { useUI } from '../UIProvider';
 
-export default function StudentSettings({ student, studentId }: { student: Student | null, studentId: string }) {
+export default function StudentSettings({
+  student,
+  studentId,
+  onUpdateStudent,
+}: {
+  student: Student | null;
+  studentId: string;
+  onUpdateStudent?: (updates: Partial<Student>) => void;
+}) {
+  const { toast } = useUI();
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
@@ -85,16 +96,26 @@ export default function StudentSettings({ student, studentId }: { student: Stude
       if (Object.keys(updates).length > 0) {
         const docRef = doc(db, 'students', studentId);
         await updateDoc(docRef, updates);
-        setSuccess('Profile updated successfully! Refreshing...');
-        setTimeout(() => {
-          window.location.reload();
-        }, 1500);
+
+        const stateUpdates: Partial<Student> = {};
+        if (updates.email) stateUpdates.email = updates.email;
+        if (updates.photoUrl) stateUpdates.photoUrl = updates.photoUrl;
+        onUpdateStudent?.(stateUpdates);
+
+        setEmail('');
+        setCurrentPassword('');
+        setPassword('');
+        setConfirmPassword('');
+        setPhoto(null);
+        setSuccess('Profile updated successfully.');
+        toast.success('Profile updated successfully!');
       } else {
         setSuccess('No changes to save.');
       }
     } catch (err: any) {
       console.error(err);
       setError('Failed to update profile. Please try again.');
+      toast.error('Failed to update profile. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -168,6 +189,13 @@ export default function StudentSettings({ student, studentId }: { student: Stude
                 <span className="font-bold text-muted uppercase tracking-wider text-xs">Joined</span>
                 <span className="font-bold text-[var(--text-main)]">{new Date(student.createdAt).toLocaleDateString()}</span>
               </div>
+              <Link
+                to="/student/id-card"
+                className="mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors"
+              >
+                <CreditCard className="w-4 h-4" />
+                View Digital Student ID Card
+              </Link>
             </div>
           </motion.div>
         </div>

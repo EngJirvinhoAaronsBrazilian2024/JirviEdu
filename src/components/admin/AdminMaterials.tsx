@@ -3,8 +3,10 @@ import { db, collection, query, onSnapshot, doc, setDoc, deleteDoc, storage, ref
 import { Plus, Trash2, FileDown, Loader2, BookOpen, Upload, FileText, ArrowDownToLine, LayoutGrid } from 'lucide-react';
 import { Module } from '../../types';
 import { motion, AnimatePresence } from 'motion/react';
+import { useUI } from '../UIProvider';
 
 export default function AdminMaterials({ assignedModules }: { assignedModules?: string[] }) {
+  const { toast, confirm } = useUI();
   const [modules, setModules] = useState<Module[]>([]);
   const [selectedModule, setSelectedModule] = useState('');
   const [materials, setMaterials] = useState<any[]>([]);
@@ -61,18 +63,31 @@ export default function AdminMaterials({ assignedModules }: { assignedModules?: 
       setMaterials(prev => [...prev, { id, ...newMat }]);
       setTitle(''); setFile(null);
       setIsAdding(false);
+      toast.success('Learning material published.');
     } catch(err: any) {
       console.error("Upload material failed", err);
-      alert(err.message || "Failed to upload material.");
+      toast.error(err.message || "Failed to upload material.");
     } finally {
       setUploading(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm('Are you sure you want to permanently delete this learning material?')) {
-      await deleteDoc(doc(db, `modules/${selectedModule}/learningMaterials`, id));
-      setMaterials(prev => prev.filter(m => m.id !== id));
+    const confirmed = await confirm({
+      title: 'Delete Material',
+      message: 'Are you sure you want to permanently delete this learning material?',
+      confirmText: 'Delete Material',
+      variant: 'danger',
+    });
+    if (confirmed) {
+      try {
+        await deleteDoc(doc(db, `modules/${selectedModule}/learningMaterials`, id));
+        setMaterials(prev => prev.filter(m => m.id !== id));
+        toast.success('Material deleted.');
+      } catch (err: any) {
+        console.error(err);
+        toast.error(err.message || 'Failed to delete material.');
+      }
     }
   };
 

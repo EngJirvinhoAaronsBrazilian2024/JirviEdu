@@ -5,7 +5,7 @@ import { db } from '../lib/db';
 import { collection, getDocs, doc, setDoc, deleteDoc, query, onSnapshot } from '../lib/db';
 import { 
   LayoutDashboard, Users, BookOpen, Video, FileText, 
-  Settings, LogOut, Menu, X, Calendar, FileDown, Plus, Activity, Search, Upload
+  Settings, LogOut, Menu, X, Calendar, FileDown, Plus, Activity, Search, Upload, CalendarCheck, Award, MessageSquare
 } from 'lucide-react';
 import clsx from 'clsx';
 import { handleFirestoreError, OperationType } from '../lib/error-handler';
@@ -26,11 +26,25 @@ import NotificationBell from './NotificationBell';
 import AdminActivityLogs from './admin/AdminActivityLogs';
 import TeacherManagement from './admin/TeacherManagement';
 import Timetable from './Timetable';
+import HeaderSearch from './HeaderSearch';
+import { useUI } from './UIProvider';
+import { TableSkeleton } from './Skeleton';
+import { clearOfflineCaches } from '../lib/offlineCache';
+import AttendanceManager from './admin/AttendanceManager';
+import GradebookManager from './admin/GradebookManager';
+import AdminSettings from './admin/AdminSettings';
+import InstructorQA from './teacher/InstructorQA';
+import { getAdminProfile } from '../lib/adminAuth';
 
 export default function AdminPortal({ setRole }: { setRole: (role: string | null) => void }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [adminProfile, setAdminProfile] = useState({ fullName: 'Administrator', email: '' });
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    getAdminProfile().then((p) => setAdminProfile({ fullName: p.fullName, email: p.email }));
+  }, []);
 
   const handleLogout = () => {
     sessionStorage.clear();
@@ -38,6 +52,7 @@ export default function AdminPortal({ setRole }: { setRole: (role: string | null
     localStorage.removeItem('jirvi_role');
     localStorage.removeItem('jirvi_student_reg');
     localStorage.removeItem('jirvi_student_id');
+    clearOfflineCaches();
     navigator.credentials?.preventSilentAccess?.().catch(() => {});
     setRole(null);
     navigate('/');
@@ -49,10 +64,14 @@ export default function AdminPortal({ setRole }: { setRole: (role: string | null
     { name: 'Teachers', href: '/admin/teachers', icon: GraduationCap },
     { name: 'Modules', href: '/admin/modules', icon: BookOpen },
     { name: 'Lectures', href: '/admin/lectures', icon: Video },
+    { name: 'Attendance', href: '/admin/attendance', icon: CalendarCheck },
     { name: 'Assignments', href: '/admin/assignments', icon: FileText },
+    { name: 'Gradebook', href: '/admin/gradebook', icon: Award },
     { name: 'Timetable', href: '/admin/timetable', icon: Calendar },
     { name: 'Materials', href: '/admin/materials', icon: FileDown },
+    { name: 'Student Q&A', href: '/admin/qa', icon: MessageSquare },
     { name: 'Activity Logs', href: '/admin/activity-logs', icon: Activity },
+    { name: 'Settings & Resets', href: '/admin/settings', icon: Settings },
   ];
 
   return (
@@ -77,7 +96,7 @@ export default function AdminPortal({ setRole }: { setRole: (role: string | null
             >
               <div className="flex items-center justify-between h-20 px-6 border-b border-slate-600 dark:border-[var(--border-subtle)]">
                 <span className="text-xl font-bold text-white flex items-center gap-3 tracking-tight">
-                  <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl flex items-center justify-center shrink-0 border border-blue-400/20 shadow-sm"><GraduationCap className="w-6 h-6 text-white" /></div>
+                  <img src="/pwa-192x192.png" alt="JIRVI ADMIN" className="w-10 h-10 rounded-xl object-cover shrink-0 border border-white/20 shadow-sm bg-white" />
                   JIRVI ADMIN
                 </span>
                 <button onClick={() => setSidebarOpen(false)} className="text-slate-300 hover:text-white transition-colors p-2 rounded-full hover:bg-slate-600">
@@ -118,7 +137,7 @@ export default function AdminPortal({ setRole }: { setRole: (role: string | null
       <div className="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-slate-700 dark:bg-[#1a1a1a] text-white overflow-hidden lg:border-r border-slate-600 dark:border-[var(--border-subtle)] shadow-sm print:hidden z-20">
         <div className="flex items-center h-20 px-8">
           <span className="text-2xl font-bold text-white flex items-center gap-3 tracking-tight">
-            <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl flex items-center justify-center shrink-0 border border-blue-400/20 shadow-sm"><GraduationCap className="w-6 h-6 text-white" /></div>
+            <img src="/pwa-192x192.png" alt="JIRVI ADMIN" className="w-10 h-10 rounded-xl object-cover shrink-0 border border-white/20 shadow-sm bg-white" />
             JIRVI ADMIN
           </span>
         </div>
@@ -143,15 +162,15 @@ export default function AdminPortal({ setRole }: { setRole: (role: string | null
           })}
         </nav>
         <div className="p-6 border-t border-slate-600 dark:border-[var(--border-subtle)] shrink-0">
-          <div className="flex items-center gap-3 cursor-pointer p-2 rounded-xl border border-transparent hover:border-slate-500 hover:bg-slate-600 transition-all mb-4">
-            <div className="w-10 h-10 bg-blue-500 text-white rounded-full flex items-center justify-center text-sm font-bold shadow-sm">
-              AD
+          <Link to="/admin/settings" className="flex items-center gap-3 cursor-pointer p-2 rounded-xl border border-transparent hover:border-slate-500 hover:bg-slate-600 transition-all mb-4">
+            <div className="w-10 h-10 bg-blue-500 text-white rounded-full flex items-center justify-center text-sm font-bold shadow-sm shrink-0">
+              {adminProfile.fullName.slice(0, 2).toUpperCase()}
             </div>
-            <div>
-              <p className="text-sm font-semibold text-white leading-none mb-1">Administrator</p>
-              <p className="text-xs text-slate-300 leading-none font-medium">System Manager</p>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-white leading-none mb-1 truncate">{adminProfile.fullName}</p>
+              <p className="text-xs text-slate-300 leading-none font-medium truncate">{adminProfile.email || 'System Manager'}</p>
             </div>
-          </div>
+          </Link>
           <button onClick={handleLogout} className="flex items-center justify-center w-full px-4 py-3 text-sm font-semibold text-white bg-red-500 hover:bg-red-600 rounded-xl transition-colors shadow-sm">
             <LogOut className="mr-3 h-4 w-4" />
             Sign Out
@@ -171,16 +190,10 @@ export default function AdminPortal({ setRole }: { setRole: (role: string | null
           
           <div className="flex-1 flex items-center justify-between lg:justify-end gap-4 lg:gap-6 ml-4 lg:ml-0">
             {/* Desktop Search */}
-            <div className="hidden lg:flex flex-1 max-w-md relative mr-auto">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Search className="h-5 w-5 text-muted" />
-              </div>
-              <input
-                type="text"
-                className="block w-full pl-10 pr-3 py-2.5 border border-[var(--border-strong)] rounded-xl leading-5 bg-[var(--bg-app)] text-[var(--text-main)] placeholder-muted focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all sm:text-sm shadow-inner"
-                placeholder="Search students, courses..."
-              />
-            </div>
+            <HeaderSearch
+              role="admin"
+              placeholder="Search students, teachers, modules..."
+            />
 
             <div className="flex items-center gap-3 sm:gap-5">
               <PWAInstallButton />
@@ -205,10 +218,23 @@ export default function AdminPortal({ setRole }: { setRole: (role: string | null
                 <Route path="/teachers" element={<TeacherManagement />} />
                 <Route path="/modules" element={<AdminModules />} />
                 <Route path="/lectures" element={<AdminLectures />} />
+                <Route path="/attendance" element={<AttendanceManager />} />
                 <Route path="/assignments" element={<AdminAssignments />} />
+                <Route path="/gradebook" element={<GradebookManager />} />
                 <Route path="/timetable" element={<Timetable />} />
                 <Route path="/materials" element={<AdminMaterials />} />
+                <Route
+                  path="/qa"
+                  element={
+                    <InstructorQA
+                      responderId="admin"
+                      responderName={adminProfile.fullName || 'Administrator'}
+                      responderRole="admin"
+                    />
+                  }
+                />
                 <Route path="/activity-logs" element={<AdminActivityLogs />} />
+                <Route path="/settings" element={<AdminSettings onProfileUpdate={setAdminProfile} />} />
               </Routes>
             </motion.div>
           </AnimatePresence>
@@ -219,6 +245,7 @@ export default function AdminPortal({ setRole }: { setRole: (role: string | null
 }
 
 function AdminDashboard() {
+  const { toast } = useUI();
   const [stats, setStats] = useState({
     students: 0,
     modules: 0,
@@ -392,7 +419,7 @@ function AdminDashboard() {
           console.error("Failed to add student from CSV", err);
         }
       }
-      alert(`Imported ${added} students successfully!`);
+      toast.success(`Imported ${added} students successfully!`);
       if (importCSVRef.current) importCSVRef.current.value = '';
     };
     reader.readAsText(file);
@@ -475,10 +502,10 @@ function AdminDashboard() {
       });
       setAnnouncementTitle('');
       setAnnouncementMessage('');
-      alert('Announcement sent successfully!');
+      toast.success('Announcement sent successfully!');
     } catch (e) {
       console.error(e);
-      alert('Failed to send announcement');
+      toast.error('Failed to send announcement.');
     } finally {
       setIsBroadcasting(false);
     }
@@ -741,6 +768,7 @@ function AdminDashboard() {
 }
 
 function StudentManagement() {
+  const { toast, confirm } = useUI();
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -830,9 +858,10 @@ function StudentManagement() {
       });
 
       setModalOpen(false);
+      toast.success(editingId ? 'Student updated successfully!' : 'Student created successfully!');
     } catch (err: any) {
       console.error(err);
-      alert("Error saving student. See console.");
+      toast.error(err?.message || 'Error saving student.');
     } finally {
       setCreating(false);
     }
@@ -927,7 +956,7 @@ function StudentManagement() {
           </thead>
           <tbody className="bg-[var(--bg-card)] divide-y divide-[var(--border-subtle)]">
             {loading ? (
-              <tr><td colSpan={5} className="px-6 py-12 text-center text-sm text-muted font-medium">Loading students...</td></tr>
+              <tr><td colSpan={5} className="p-0"><TableSkeleton rows={5} /></td></tr>
             ) : students.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-6 py-16 text-center flex flex-col items-center">
@@ -967,12 +996,18 @@ function StudentManagement() {
                   <button onClick={() => setViewingPerformance(student)} className="text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold px-3 py-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors">Performance</button>
                   <button onClick={() => openEditModal(student)} className="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-semibold px-3 py-1.5 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">Edit</button>
                   <button onClick={async () => {
-                    if (confirm('Delete this student permanently?')) {
+                    const ok = await confirm({
+                      title: 'Delete Student',
+                      message: `Are you sure you want to permanently delete ${student.fullName}?`,
+                      confirmText: 'Delete Student',
+                    });
+                    if (ok) {
                       try {
                         await deleteDoc(doc(db, 'students', student.id));
                         setStudents(prev => prev.filter(s => s.id !== student.id));
+                        toast.success('Student deleted.');
                       } catch (err) {
-                        alert('Failed to delete student');
+                        toast.error('Failed to delete student.');
                       }
                     }
                   }} className="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-semibold px-3 py-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">Delete</button>

@@ -6,15 +6,36 @@ import { toPng } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 import { motion } from 'motion/react';
 import { QRCodeSVG } from 'qrcode.react';
-import logoImage from '../../assets/images/jirvinho_software_logo_1786624907286.jpg';
+import { useUI } from '../UIProvider';
+
+const logoImage = '/pwa-512x512.png';
+
+export interface ModuleSummarySlipRow {
+  module: { id: string; code: string; name: string };
+  courseworkPct: number | null;
+  examPct: number | null;
+  finalPct: number;
+  letter: string;
+  gradePoint: number;
+  remarks: string;
+}
 
 interface ResultSlipProps {
   student: Student;
   results: { mod: any; asn: any; sub: any }[];
+  moduleSummaries?: ModuleSummarySlipRow[];
+  cumulativeGpa?: number;
   onClose: () => void;
 }
 
-export default function StudentResultSlip({ student, results, onClose }: ResultSlipProps) {
+export default function StudentResultSlip({
+  student,
+  results,
+  moduleSummaries = [],
+  cumulativeGpa,
+  onClose,
+}: ResultSlipProps) {
+  const { toast } = useUI();
   const slipRef = useRef<HTMLDivElement>(null);
   const [isDownloading, setIsDownloading] = React.useState(false);
   const [photoBase64, setPhotoBase64] = React.useState<string | null>(null);
@@ -48,11 +69,22 @@ export default function StudentResultSlip({ student, results, onClose }: ResultS
     }
   }, [student.photoUrl]);
 
-  const totalCourses = results.length;
+  const hasModuleRows = moduleSummaries.length > 0;
+  const totalCourses = hasModuleRows ? moduleSummaries.length : results.length;
   const totalEarned = results.reduce((acc, curr) => acc + (Number(curr.sub.grade) || 0), 0);
   const totalPossible = results.reduce((acc, curr) => acc + (Number(curr.asn.marks) || 0), 0);
-  const overallPercentage = totalPossible > 0 ? (totalEarned / totalPossible) * 100 : 0;
-  const overallResult = overallPercentage >= 50 ? 'PASS' : 'FAIL';
+  const overallPercentage = hasModuleRows
+    ? moduleSummaries.reduce((acc, m) => acc + m.finalPct, 0) / moduleSummaries.length
+    : totalPossible > 0
+    ? (totalEarned / totalPossible) * 100
+    : 0;
+  const overallResult = totalCourses > 0 && overallPercentage >= 50 ? 'PASS' : 'FAIL';
+  const computedGpa =
+    cumulativeGpa !== undefined
+      ? cumulativeGpa
+      : hasModuleRows
+      ? moduleSummaries.reduce((acc, m) => acc + m.gradePoint, 0) / moduleSummaries.length
+      : 0;
 
   const handleDownload = async () => {
     if (!slipRef.current) return;
@@ -115,7 +147,7 @@ export default function StudentResultSlip({ student, results, onClose }: ResultS
       }
     } catch (error: any) {
       console.error('Error generating PDF', error);
-      alert(`Failed to generate PDF: ${error.message || 'Unknown error'}`);
+      toast.error(`Failed to generate PDF: ${error.message || 'Unknown error'}`);
     } finally {
       setIsDownloading(false);
     }
@@ -210,43 +242,83 @@ export default function StudentResultSlip({ student, results, onClose }: ResultS
                 <tr className="bg-blue-600 text-white">
                   <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider">Course Code</th>
                   <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider">Course Name</th>
-                  <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider">Marks</th>
+                  {hasModuleRows && (
+                    <>
+                      <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider">CW</th>
+                      <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider">Exam</th>
+                    </>
+                  )}
+                  <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider">Score %</th>
                   <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider">Grade</th>
+                  {hasModuleRows && (
+                    <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider">GP</th>
+                  )}
                   <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider">Remarks</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 bg-white">
-                {results.map((res, idx) => {
-                  const marksEarned = Number(res.sub.grade) || 0;
-                  const marksTotal = Number(res.asn.marks) || 0;
-                  const percent = marksTotal > 0 ? (marksEarned / marksTotal) * 100 : 0;
-                  let gradeLetter = 'F';
-                  let badgeColor = 'bg-red-100 text-red-800 border-red-200';
-                  
-                  if (percent >= 80) { gradeLetter = 'A'; badgeColor = 'bg-green-100 text-green-800 border-green-200'; }
-                  else if (percent >= 70) { gradeLetter = 'B'; badgeColor = 'bg-emerald-100 text-emerald-800 border-emerald-200'; }
-                  else if (percent >= 60) { gradeLetter = 'C'; badgeColor = 'bg-blue-100 text-blue-800 border-blue-200'; }
-                  else if (percent >= 50) { gradeLetter = 'D'; badgeColor = 'bg-amber-100 text-amber-800 border-amber-200'; }
+                {hasModuleRows ? (
+                  moduleSummaries.map((row, idx) => {
+                    let badgeColor = 'bg-red-100 text-red-800 border-red-200';
+                    if (row.letter === 'A') badgeColor = 'bg-green-100 text-green-800 border-green-200';
+                    else if (row.letter === 'B') badgeColor = 'bg-emerald-100 text-emerald-800 border-emerald-200';
+                    else if (row.letter === 'C') badgeColor = 'bg-blue-100 text-blue-800 border-blue-200';
+                    else if (row.letter === 'D') badgeColor = 'bg-amber-100 text-amber-800 border-amber-200';
 
-                  return (
-                    <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                      <td className="py-3 px-4 text-sm font-bold text-gray-700">{res.mod.code}</td>
-                      <td className="py-3 px-4 text-sm font-semibold text-gray-900">{res.mod.name}</td>
-                      <td className="py-3 px-4 text-sm font-bold text-gray-700">{Math.round(percent)}</td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-flex items-center justify-center px-2.5 py-1 rounded-md text-xs font-bold border ${badgeColor}`}>
-                          {gradeLetter}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-sm text-gray-600 font-medium italic">
-                        {percent >= 50 ? 'Pass' : 'Fail'}
-                      </td>
-                    </tr>
-                  )
-                })}
-                {results.length === 0 && (
+                    return (
+                      <tr key={row.module.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                        <td className="py-3 px-4 text-sm font-bold text-gray-700">{row.module.code}</td>
+                        <td className="py-3 px-4 text-sm font-semibold text-gray-900">{row.module.name}</td>
+                        <td className="py-3 px-4 text-sm font-medium text-gray-600">
+                          {row.courseworkPct !== null ? `${Math.round(row.courseworkPct)}%` : '—'}
+                        </td>
+                        <td className="py-3 px-4 text-sm font-medium text-gray-600">
+                          {row.examPct !== null ? `${Math.round(row.examPct)}%` : '—'}
+                        </td>
+                        <td className="py-3 px-4 text-sm font-bold text-gray-800">{Math.round(row.finalPct)}%</td>
+                        <td className="py-3 px-4">
+                          <span className={`inline-flex items-center justify-center px-2.5 py-1 rounded-md text-xs font-bold border ${badgeColor}`}>
+                            {row.letter}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-sm font-bold text-gray-700">{row.gradePoint.toFixed(1)}</td>
+                        <td className="py-3 px-4 text-sm text-gray-600 font-medium italic">{row.remarks}</td>
+                      </tr>
+                    );
+                  })
+                ) : (
+                  results.map((res, idx) => {
+                    const marksEarned = Number(res.sub.grade) || 0;
+                    const marksTotal = Number(res.asn.marks) || 0;
+                    const percent = marksTotal > 0 ? (marksEarned / marksTotal) * 100 : 0;
+                    let gradeLetter = 'F';
+                    let badgeColor = 'bg-red-100 text-red-800 border-red-200';
+
+                    if (percent >= 80) { gradeLetter = 'A'; badgeColor = 'bg-green-100 text-green-800 border-green-200'; }
+                    else if (percent >= 70) { gradeLetter = 'B'; badgeColor = 'bg-emerald-100 text-emerald-800 border-emerald-200'; }
+                    else if (percent >= 60) { gradeLetter = 'C'; badgeColor = 'bg-blue-100 text-blue-800 border-blue-200'; }
+                    else if (percent >= 50) { gradeLetter = 'D'; badgeColor = 'bg-amber-100 text-amber-800 border-amber-200'; }
+
+                    return (
+                      <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                        <td className="py-3 px-4 text-sm font-bold text-gray-700">{res.mod.code}</td>
+                        <td className="py-3 px-4 text-sm font-semibold text-gray-900">{res.mod.name}</td>
+                        <td className="py-3 px-4 text-sm font-bold text-gray-700">{Math.round(percent)}%</td>
+                        <td className="py-3 px-4">
+                          <span className={`inline-flex items-center justify-center px-2.5 py-1 rounded-md text-xs font-bold border ${badgeColor}`}>
+                            {gradeLetter}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-sm text-gray-600 font-medium italic">
+                          {percent >= 50 ? 'Pass' : 'Fail'}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+                {totalCourses === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-gray-500 font-medium">No results found for this student.</td>
+                    <td colSpan={hasModuleRows ? 8 : 5} className="py-8 text-center text-gray-500 font-medium">No results found for this student.</td>
                   </tr>
                 )}
               </tbody>
@@ -254,14 +326,20 @@ export default function StudentResultSlip({ student, results, onClose }: ResultS
           </div>
 
           {/* Performance Summary */}
-          <div className={`grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8 print:grayscale`}>
+          <div className={`grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8 print:grayscale`}>
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 flex items-center justify-between shadow-sm">
               <div>
                 <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Total Courses</p>
                 <p className="text-3xl font-extrabold text-blue-700">{totalCourses}</p>
               </div>
-              <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-600">
-                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+              <div className="w-11 h-11 bg-blue-100 rounded-full flex items-center justify-center text-blue-600">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+              </div>
+            </div>
+            <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-5 flex items-center justify-between shadow-sm">
+              <div>
+                <p className="text-xs font-bold text-indigo-600 uppercase tracking-wider mb-1">Cumulative GPA</p>
+                <p className="text-3xl font-extrabold text-indigo-800">{computedGpa.toFixed(2)} <span className="text-sm font-bold text-indigo-500">/ 4.00</span></p>
               </div>
             </div>
             <div className={`border rounded-xl p-5 flex items-center justify-between shadow-sm ${overallResult === 'PASS' ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
@@ -269,11 +347,11 @@ export default function StudentResultSlip({ student, results, onClose }: ResultS
                 <p className={`text-xs font-bold uppercase tracking-wider mb-1 ${overallResult === 'PASS' ? 'text-green-600' : 'text-red-600'}`}>Overall Result</p>
                 <p className={`text-3xl font-extrabold ${overallResult === 'PASS' ? 'text-green-700' : 'text-red-700'}`}>{overallResult}</p>
               </div>
-              <div className={`w-12 h-12 rounded-full flex items-center justify-center ${overallResult === 'PASS' ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`}>
+              <div className={`w-11 h-11 rounded-full flex items-center justify-center ${overallResult === 'PASS' ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`}>
                 {overallResult === 'PASS' ? (
-                  <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 ) : (
-                  <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 )}
               </div>
             </div>

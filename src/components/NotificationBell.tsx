@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Bell, Check, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Bell, Check, Trash2, KeyRound, ArrowRight, MessageSquare } from 'lucide-react';
 import { collection, query, where, onSnapshot, getDocs, doc, setDoc, deleteDoc } from '../lib/db';
 import { db } from '../lib/db';
 
 export default function NotificationBell({ userId }: { userId: string }) {
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -110,6 +112,49 @@ export default function NotificationBell({ userId }: { userId: string }) {
                         {notif.title}
                       </p>
                       <p className="text-xs text-muted mt-1 break-words whitespace-pre-wrap">{notif.message}</p>
+                      {userId === 'admin' && notif.title === 'Password Reset Requested' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsOpen(false);
+                            navigate('/admin/settings');
+                          }}
+                          className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          <KeyRound className="w-3 h-3" />
+                          Open Reset Queue
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      )}
+                      {(String(notif.title || '').startsWith('New Student Question') ||
+                        String(notif.title || '').startsWith('Student Follow-up')) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsOpen(false);
+                            navigate(userId === 'admin' ? '/admin/qa' : '/teacher/qa');
+                          }}
+                          className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          <MessageSquare className="w-3 h-3" />
+                          Open Student Q&amp;A
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      )}
+                      {String(notif.title || '').startsWith('Instructor Reply') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsOpen(false);
+                            navigate('/student/qa');
+                          }}
+                          className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 text-blue-700 dark:text-blue-300 text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          <MessageSquare className="w-3 h-3" />
+                          View Reply
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      )}
                       <p className="text-[10px] text-muted mt-2 font-medium">
                         {notif.createdAt ? new Date(notif.createdAt).toLocaleString() : 'Just now'}
                       </p>

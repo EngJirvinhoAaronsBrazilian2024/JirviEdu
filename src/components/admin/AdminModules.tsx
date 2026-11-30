@@ -4,8 +4,10 @@ import { collection, query, onSnapshot, doc, setDoc, deleteDoc } from '../../lib
 import { Plus, Trash2, BookOpen, LayoutGrid, Search } from 'lucide-react';
 import { Module } from '../../types';
 import { motion, AnimatePresence } from 'motion/react';
+import { useUI } from '../UIProvider';
 
 export default function AdminModules({ assignedModules }: { assignedModules?: string[] }) {
+  const { toast, confirm } = useUI();
   const [modules, setModules] = useState<Module[]>([]);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
@@ -23,18 +25,36 @@ export default function AdminModules({ assignedModules }: { assignedModules?: st
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
-    const newMod = { name, code, description: desc, createdAt: Date.now() };
-    await setDoc(doc(db, 'modules', id), newMod);
-    setModules(prev => [...prev, { id, ...newMod } as Module]);
-    setName(''); setCode(''); setDesc('');
-    setIsAdding(false);
+    try {
+      const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
+      const newMod = { name, code, description: desc, createdAt: Date.now() };
+      await setDoc(doc(db, 'modules', id), newMod);
+      setModules(prev => [...prev, { id, ...newMod } as Module]);
+      setName(''); setCode(''); setDesc('');
+      setIsAdding(false);
+      toast.success('Module created successfully.');
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to create module.');
+    }
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm('Are you sure you want to delete this module permanently?')) {
-      await deleteDoc(doc(db, 'modules', id));
-      setModules(prev => prev.filter(m => m.id !== id));
+    const confirmed = await confirm({
+      title: 'Delete Module',
+      message: 'Are you sure you want to delete this module permanently? Associated content may become inaccessible.',
+      confirmText: 'Delete Module',
+      variant: 'danger',
+    });
+    if (confirmed) {
+      try {
+        await deleteDoc(doc(db, 'modules', id));
+        setModules(prev => prev.filter(m => m.id !== id));
+        toast.success('Module deleted.');
+      } catch (err) {
+        console.error(err);
+        toast.error('Failed to delete module.');
+      }
     }
   };
 

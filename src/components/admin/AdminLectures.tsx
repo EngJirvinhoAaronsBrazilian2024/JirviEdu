@@ -4,8 +4,10 @@ import { collection, query, onSnapshot, doc, setDoc, deleteDoc } from '../../lib
 import { Plus, Trash2, Video, Calendar as CalendarIcon, Clock, Link as LinkIcon, Users, AlertCircle, BookOpen } from 'lucide-react';
 import { Module } from '../../types';
 import { motion, AnimatePresence } from 'motion/react';
+import { useUI } from '../UIProvider';
 
 export default function AdminLectures({ assignedModules }: { assignedModules?: string[] }) {
+  const { toast, confirm } = useUI();
   const [modules, setModules] = useState<Module[]>([]);
   const [selectedModule, setSelectedModule] = useState('');
   const [lectures, setLectures] = useState<any[]>([]);
@@ -67,29 +69,47 @@ export default function AdminLectures({ assignedModules }: { assignedModules?: s
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedModule) return;
-    const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
-    const newLec = { title, meetLink, date, time, createdAt: Date.now() };
-    await setDoc(doc(db, `modules/${selectedModule}/lectures`, id), newLec);
+    try {
+      const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
+      const newLec = { title, meetLink, date, time, createdAt: Date.now() };
+      await setDoc(doc(db, `modules/${selectedModule}/lectures`, id), newLec);
 
-    // Notify all students
-    const notifId = Date.now().toString() + Math.random().toString(36).substr(2, 5);
-    await setDoc(doc(db, 'notifications', notifId), {
-      userId: 'all',
-      title: 'New Lecture Scheduled',
-      message: `A new lecture "${title}" has been scheduled for module ${modules.find(m => m.id === selectedModule)?.code} on ${date} at ${time}.`,
-      read: false,
-      createdAt: Date.now()
-    });
+      // Notify all students
+      const notifId = Date.now().toString() + Math.random().toString(36).substr(2, 5);
+      await setDoc(doc(db, 'notifications', notifId), {
+        userId: 'all',
+        title: 'New Lecture Scheduled',
+        message: `A new lecture "${title}" has been scheduled for module ${modules.find(m => m.id === selectedModule)?.code} on ${date} at ${time}.`,
+        read: false,
+        createdAt: Date.now()
+      });
 
-    setLectures(prev => [...prev, { id, ...newLec }]);
-    setTitle(''); setMeetLink(''); setDate(''); setTime('');
-    setIsAdding(false);
+      setLectures(prev => [...prev, { id, ...newLec }]);
+      setTitle(''); setMeetLink(''); setDate(''); setTime('');
+      setIsAdding(false);
+      toast.success('Lecture scheduled and students notified.');
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to schedule lecture.');
+    }
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm('Are you sure you want to cancel and delete this lecture?')) {
-      await deleteDoc(doc(db, `modules/${selectedModule}/lectures`, id));
-      setLectures(prev => prev.filter(l => l.id !== id));
+    const confirmed = await confirm({
+      title: 'Cancel Lecture',
+      message: 'Are you sure you want to cancel and delete this scheduled lecture?',
+      confirmText: 'Delete Lecture',
+      variant: 'danger',
+    });
+    if (confirmed) {
+      try {
+        await deleteDoc(doc(db, `modules/${selectedModule}/lectures`, id));
+        setLectures(prev => prev.filter(l => l.id !== id));
+        toast.success('Lecture cancelled.');
+      } catch (err) {
+        console.error(err);
+        toast.error('Failed to delete lecture.');
+      }
     }
   };
 

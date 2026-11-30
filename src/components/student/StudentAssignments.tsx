@@ -4,6 +4,7 @@ import { FileText, Clock, Upload, CheckCircle, Loader2, Edit3, X, Send, Download
 import clsx from 'clsx';
 import { Module } from '../../types';
 import { motion, AnimatePresence } from 'motion/react';
+import { useUI } from '../UIProvider';
 
 const CountdownTimer = ({ targetTime, onExpire }: { targetTime: number, onExpire?: () => void }) => {
   const [timeLeft, setTimeLeft] = useState(targetTime - Date.now());
@@ -150,6 +151,7 @@ const RichTextEditor = ({ value, onChange, onFocus }: { value: string, onChange:
 };
 
 export default function StudentAssignments({ studentId }: { studentId: string }) {
+  const { toast } = useUI();
   const [assignments, setAssignments] = useState<{mod: Module, asn: any, sub: any | null}[]>([]);
   const [uploading, setUploading] = useState<string | null>(null);
   const [activeSheet, setActiveSheet] = useState<string | null>(null);
@@ -243,9 +245,10 @@ export default function StudentAssignments({ studentId }: { studentId: string })
       
       setSelectedFile(null);
       setPreviewFileUrl(null);
+      toast.success('Assignment submitted successfully!');
     } catch(err: any) {
       console.error(err);
-      alert(err.message || JSON.stringify(err) || "Failed to submit assignment.");
+      toast.error(err.message || 'Failed to submit assignment.');
     } finally {
       setUploading(null);
     }
@@ -274,9 +277,10 @@ export default function StudentAssignments({ studentId }: { studentId: string })
       
       setActiveSheet(null);
       setAnswerText('');
+      toast.success('Assignment submitted successfully!');
     } catch(err: any) {
       console.error(err);
-      alert(err.message || JSON.stringify(err) || "Failed to submit assignment.");
+      toast.error(err.message || 'Failed to submit assignment.');
     } finally {
       setUploading(null);
     }
@@ -398,10 +402,10 @@ export default function StudentAssignments({ studentId }: { studentId: string })
                           <Clock className="w-5 h-5 mr-1" />
                           <CountdownTimer targetTime={item.asn.deadline} onExpire={() => {
                             if (answerText.trim() && !uploading) {
-                               alert("Time is up! Your answers are being automatically submitted.");
+                               toast.warning('Time is up! Your answers are being automatically submitted.');
                                handleOnlineSubmit(item.mod.id, item.asn.id, answerText);
                             } else {
-                               alert("Time is up! You are being logged out of this assignment.");
+                               toast.warning('Time is up! Closing assignment editor.');
                                setActiveSheet(null);
                             }
                           }} />

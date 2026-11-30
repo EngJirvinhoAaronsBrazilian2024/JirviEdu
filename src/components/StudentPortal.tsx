@@ -21,8 +21,15 @@ import StudentAssignments from './student/StudentAssignments';
 import StudentMaterials from './student/StudentMaterials';
 import StudentResults from './student/StudentResults';
 import StudentSettings from './student/StudentSettings';
+import StudentAttendance from './student/StudentAttendance';
+import StudentIdCard from './student/StudentIdCard';
+import StudentQA from './student/StudentQA';
 import Timetable from './Timetable';
-import { Award, GraduationCap } from 'lucide-react';
+import HeaderSearch from './HeaderSearch';
+import { PortalSkeleton } from './Skeleton';
+import { getOfflineCache, setOfflineCache, clearOfflineCaches } from '../lib/offlineCache';
+import { fetchAllAttendanceSessions } from '../lib/academicRecords';
+import { Award, CalendarCheck, CreditCard, MessageSquare } from 'lucide-react';
 
 export default function StudentPortal({ setRole }: { setRole: (role: string | null) => void }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -34,27 +41,42 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
   useEffect(() => {
     const fetchStudent = async () => {
       const studentId = sessionStorage.getItem('jirvi_student_id') || localStorage.getItem('jirvi_student_id');
-      
-      if (studentId) {
-        try {
-          const docRef = doc(db, 'students', studentId);
-          const docSnap = await getDoc(docRef);
-          if (docSnap.exists()) {
-            setStudent({ id: docSnap.id, ...(docSnap.data() as any) } as Student);
-          } else {
-            handleLogout();
-            return;
-          }
-        } catch (e) {
-          console.error(e);
-          handleLogout();
-          return;
-        }
-      } else {
+
+      if (!studentId) {
         handleLogout();
         return;
       }
-      setLoading(false);
+
+      const cached = getOfflineCache<Student>(`student_profile_${studentId}`);
+      if (cached?.data) {
+        setStudent(cached.data);
+        setLoading(false);
+      }
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine && cached?.data) {
+        return;
+      }
+
+      try {
+        const docRef = doc(db, 'students', studentId);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+          const fresh = { id: docSnap.id, ...(docSnap.data() as any) } as Student;
+          setStudent(fresh);
+          setOfflineCache(`student_profile_${studentId}`, fresh);
+        } else if (!cached?.data && (typeof navigator === 'undefined' || navigator.onLine)) {
+          handleLogout();
+          return;
+        }
+      } catch (e) {
+        console.error(e);
+        if (!cached?.data) {
+          handleLogout();
+          return;
+        }
+      } finally {
+        setLoading(false);
+      }
     };
     
     fetchStudent();
@@ -66,6 +88,7 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
     localStorage.removeItem('jirvi_role');
     localStorage.removeItem('jirvi_student_reg');
     localStorage.removeItem('jirvi_student_id');
+    clearOfflineCaches();
     navigator.credentials?.preventSilentAccess?.().catch(() => {});
     setRole(null);
     navigate('/');
@@ -75,15 +98,18 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
     { name: 'Dashboard', href: '/student', icon: LayoutDashboard },
     { name: 'Modules', href: '/student/modules', icon: BookOpen },
     { name: 'Lectures', href: '/student/lectures', icon: Video },
+    { name: 'Attendance', href: '/student/attendance', icon: CalendarCheck },
     { name: 'Assignments', href: '/student/assignments', icon: FileText },
     { name: 'Results', href: '/student/results', icon: Award },
     { name: 'Timetable', href: '/student/timetable', icon: Calendar },
     { name: 'Materials', href: '/student/materials', icon: FileDown },
+    { name: 'Ask Instructor', href: '/student/qa', icon: MessageSquare },
+    { name: 'Student ID Card', href: '/student/id-card', icon: CreditCard },
     { name: 'Settings', href: '/student/settings', icon: Settings },
   ];
 
   if (loading) {
-    return <div className="min-h-screen bg-[var(--bg-app)] flex items-center justify-center text-[var(--text-main)]">Loading...</div>;
+    return <PortalSkeleton />;
   }
 
   return (
@@ -108,7 +134,7 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
             >
               <div className="flex items-center justify-between h-20 px-6 border-b border-slate-600 dark:border-[var(--border-subtle)]">
                 <span className="text-xl font-bold text-white flex items-center gap-3 tracking-tight">
-                  <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl flex items-center justify-center shrink-0 border border-blue-400/20 shadow-sm"><GraduationCap className="w-6 h-6 text-white" /></div>
+                  <img src="/pwa-192x192.png" alt="JIRVI EDU" className="w-10 h-10 rounded-xl object-cover shrink-0 border border-white/20 shadow-sm bg-white" />
                   JIRVI EDU
                 </span>
                 <button onClick={() => setSidebarOpen(false)} className="text-slate-300 hover:text-white transition-colors p-2 rounded-full hover:bg-slate-600">
@@ -149,7 +175,7 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
       <div className="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-slate-700 dark:bg-[#1a1a1a] text-white overflow-hidden lg:border-r border-slate-600 dark:border-[var(--border-subtle)] shadow-sm print:hidden z-20">
         <div className="flex items-center h-20 px-8">
           <span className="text-2xl font-bold text-white flex items-center gap-3 tracking-tight">
-            <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl flex items-center justify-center shrink-0 border border-blue-400/20 shadow-sm"><GraduationCap className="w-6 h-6 text-white" /></div>
+            <img src="/pwa-192x192.png" alt="JIRVI EDU" className="w-10 h-10 rounded-xl object-cover shrink-0 border border-white/20 shadow-sm bg-white" />
             JIRVI EDU
           </span>
         </div>
@@ -206,16 +232,11 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
           
           <div className="flex-1 flex items-center justify-between lg:justify-end gap-4 lg:gap-6 ml-4 lg:ml-0">
             {/* Desktop Search */}
-            <div className="hidden lg:flex flex-1 max-w-md relative mr-auto">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Search className="h-5 w-5 text-muted" />
-              </div>
-              <input
-                type="text"
-                className="block w-full pl-10 pr-3 py-2.5 border border-[var(--border-strong)] rounded-xl leading-5 bg-[var(--bg-app)] text-[var(--text-main)] placeholder-muted focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all sm:text-sm shadow-inner"
-                placeholder="Search courses, assignments..."
-              />
-            </div>
+            <HeaderSearch
+              role="student"
+              studentId={student?.id}
+              placeholder="Search courses, assignments, materials..."
+            />
 
             <div className="flex items-center gap-3 sm:gap-5">
               <PWAInstallButton />
@@ -225,8 +246,11 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
 
               <div className="h-8 w-px bg-[var(--border-subtle)] hidden sm:block"></div>
 
-              {/* User Dropdown trigger mockup */}
-              <div className="flex items-center gap-3 cursor-pointer p-1.5 pr-3 rounded-xl border border-transparent hover:border-[var(--border-subtle)] hover:bg-[var(--bg-app)] transition-all">
+              <Link
+                to="/student/id-card"
+                title="Open Digital Student ID Card"
+                className="flex items-center gap-3 cursor-pointer p-1.5 pr-3 rounded-xl border border-transparent hover:border-[var(--border-subtle)] hover:bg-[var(--bg-app)] transition-all"
+              >
                 {student?.photoUrl ? (
                   <img src={student.photoUrl} alt="" className="w-9 h-9 rounded-full object-cover border-2 border-white dark:border-[var(--border-subtle)] shadow-sm" />
                 ) : (
@@ -238,7 +262,7 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
                   <p className="text-sm font-semibold text-[var(--text-main)] leading-none mb-1">{student?.fullName || 'Student'}</p>
                   <p className="text-xs text-muted leading-none font-medium">{student?.regNumber || 'Not Registered'}</p>
                 </div>
-              </div>
+              </Link>
               
               <button onClick={handleLogout} className="lg:hidden p-2.5 rounded-full bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-900/30 text-red-600 hover:bg-red-100 transition-colors shadow-sm">
                 <LogOut className="h-5 w-5" />
@@ -260,11 +284,30 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
                 <Route path="/" element={<StudentDashboard student={student} />} />
                 <Route path="/modules" element={<StudentModules studentId={student?.id || ''} />} />
                 <Route path="/lectures" element={<StudentLectures studentId={student?.id || ''} />} />
+                <Route path="/attendance" element={<StudentAttendance studentId={student?.id || ''} />} />
                 <Route path="/assignments" element={<StudentAssignments studentId={student?.id || ''} />} />
                 <Route path="/results" element={<StudentResults student={student} />} />
                 <Route path="/timetable" element={<Timetable studentId={student?.id || ''} />} />
                 <Route path="/materials" element={<StudentMaterials studentId={student?.id || ''} />} />
-                <Route path="/settings" element={<StudentSettings student={student} studentId={student?.id || ''} />} />
+                <Route path="/qa" element={<StudentQA student={student} />} />
+                <Route path="/id-card" element={<StudentIdCard student={student} />} />
+                <Route
+                  path="/settings"
+                  element={
+                    <StudentSettings
+                      student={student}
+                      studentId={student?.id || ''}
+                      onUpdateStudent={(updates) => {
+                        setStudent((prev) => {
+                          if (!prev) return prev;
+                          const next = { ...prev, ...updates };
+                          setOfflineCache(`student_profile_${next.id}`, next);
+                          return next;
+                        });
+                      }}
+                    />
+                  }
+                />
               </Routes>
             </motion.div>
           </AnimatePresence>
@@ -278,6 +321,7 @@ function StudentDashboard({ student }: { student: Student | null }) {
   const [upcomingLectures, setUpcomingLectures] = useState<{mod: Module, lec: any}[]>([]);
   const [allLectures, setAllLectures] = useState<{mod: Module, lec: any}[]>([]);
   const [stats, setStats] = useState({ modules: 0, assignments: 0, upcomingLectures: 0, results: 0 });
+  const [attendanceRate, setAttendanceRate] = useState<{ pct: number; total: number }>({ pct: 0, total: 0 });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -337,6 +381,20 @@ function StudentDashboard({ student }: { student: Student | null }) {
           upcomingLectures: upcoming.length,
           results: resultsCount
         });
+
+        try {
+          const enrolledIdSet = new Set(enrolledMods.map((m) => m.id));
+          const allAttSessions = await fetchAllAttendanceSessions();
+          const mySessions = allAttSessions.filter((s) => enrolledIdSet.has(s.moduleId));
+          const attendedCount = mySessions.filter((s) => {
+            const st = s.records[student.id];
+            return st === 'present' || st === 'late';
+          }).length;
+          const pct = mySessions.length > 0 ? Math.round((attendedCount / mySessions.length) * 100) : 0;
+          setAttendanceRate({ pct, total: mySessions.length });
+        } catch {
+          // Keep default empty state if attendance fetch fails
+        }
       } catch (err) {
         console.warn(err);
       } finally {
@@ -393,10 +451,15 @@ function StudentDashboard({ student }: { student: Student | null }) {
     days = [];
   }
 
-  const attendanceData = [
-    { name: 'Attended', value: 85, color: '#3b82f6' },
-    { name: 'Missed', value: 15, color: '#e2e8f0' } 
-  ];
+  const attendanceData = attendanceRate.total > 0
+    ? [
+        { name: 'Attended', value: attendanceRate.pct, color: '#3b82f6' },
+        { name: 'Missed', value: Math.max(0, 100 - attendanceRate.pct), color: '#e2e8f0' }
+      ]
+    : [
+        { name: 'Attended', value: 0, color: '#3b82f6' },
+        { name: 'No Sessions', value: 100, color: '#e2e8f0' }
+      ];
 
   const performanceData = [
     { name: 'Week 1', score: 75 },
@@ -413,10 +476,13 @@ function StudentDashboard({ student }: { student: Student | null }) {
           <h1 className="text-3xl font-bold tracking-tight text-[var(--text-main)]">Welcome back, {student?.fullName?.split(' ')[0] || 'Student'}! 👋</h1>
           <p className="mt-2 text-muted font-medium">Continue your learning journey and stay on top of your schedule.</p>
         </div>
-        <button className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-semibold shadow-sm shadow-blue-500/20 transition-all active:scale-95">
+        <Link
+          to="/student/modules"
+          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-semibold shadow-sm shadow-blue-500/20 transition-all active:scale-95 w-fit"
+        >
           <BookOpen className="w-5 h-5" />
           Continue Learning
-        </button>
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 lg:grid-cols-2">
@@ -518,12 +584,17 @@ function StudentDashboard({ student }: { student: Student | null }) {
         </div>
 
         <div className="premium-card p-6 md:p-8 flex flex-col relative overflow-hidden">
-          <h2 className="text-xl font-bold text-[var(--text-main)] mb-6 flex items-center">
-            <div className="w-10 h-10 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center mr-4 border border-emerald-200 dark:border-emerald-800/50 shadow-inner">
-              <PieChart className="w-5 h-5"/>
-            </div>
-            Attendance
-          </h2>
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-xl font-bold text-[var(--text-main)] flex items-center">
+              <div className="w-10 h-10 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center mr-4 border border-emerald-200 dark:border-emerald-800/50 shadow-inner">
+                <PieChart className="w-5 h-5"/>
+              </div>
+              Attendance
+            </h2>
+            <Link to="/student/attendance" className="text-sm font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400">
+              Check In
+            </Link>
+          </div>
           <div className="flex-1 flex flex-col items-center justify-center relative">
              <div className="w-full h-48">
                 <ResponsiveContainer width="100%" height="100%">
@@ -552,8 +623,12 @@ function StudentDashboard({ student }: { student: Student | null }) {
                 </ResponsiveContainer>
               </div>
               <div className="absolute inset-0 flex items-center justify-center flex-col pointer-events-none mt-2">
-                 <span className="text-4xl font-bold text-[var(--text-main)] tracking-tight">85%</span>
-                 <span className="text-xs text-muted font-bold uppercase tracking-widest mt-1">Overall</span>
+                 <span className="text-4xl font-bold text-[var(--text-main)] tracking-tight">
+                   {attendanceRate.total > 0 ? `${attendanceRate.pct}%` : '—'}
+                 </span>
+                 <span className="text-xs text-muted font-bold uppercase tracking-widest mt-1">
+                   {attendanceRate.total > 0 ? 'Overall' : 'No Sessions'}
+                 </span>
               </div>
               <div className="mt-8 w-full flex justify-center gap-6">
                  {attendanceData.map((entry, index) => (

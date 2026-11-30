@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Routes, Route, Link, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, BookOpen, Video, FileText, Settings, LogOut, Menu, X, FileDown, Activity, GraduationCap, Calendar } from 'lucide-react';
+import { LayoutDashboard, Users, BookOpen, Video, FileText, Settings, LogOut, Menu, X, FileDown, Activity, Calendar, CalendarCheck, Award, MessageSquare } from 'lucide-react';
 import clsx from 'clsx';
 import { motion, AnimatePresence } from 'motion/react';
 import ThemeToggle from './ThemeToggle';
@@ -11,8 +11,14 @@ import AdminModules from './admin/AdminModules';
 import AdminLectures from './admin/AdminLectures';
 import AdminAssignments from './admin/AdminAssignments';
 import AdminMaterials from './admin/AdminMaterials';
+import AttendanceManager from './admin/AttendanceManager';
+import GradebookManager from './admin/GradebookManager';
 import Timetable from './Timetable';
 import TeacherDashboard from './teacher/TeacherDashboard';
+import TeacherSettings from './teacher/TeacherSettings';
+import InstructorQA from './teacher/InstructorQA';
+import HeaderSearch from './HeaderSearch';
+import { getOfflineCache, setOfflineCache, clearOfflineCaches } from '../lib/offlineCache';
 import { db, doc, getDoc } from '../lib/db';
 import { Teacher } from '../types';
 
@@ -24,13 +30,21 @@ export default function TeacherPortal({ setRole }: { setRole: (role: string | nu
   const teacherId = sessionStorage.getItem('jirvi_student_id') || localStorage.getItem('jirvi_student_id');
 
   useEffect(() => {
-    if (teacherId) {
-      getDoc(doc(db, 'teachers', teacherId)).then(snap => {
-        if (snap.exists()) {
-          setTeacher({ id: snap.id, ...snap.data() } as Teacher);
-        }
-      });
+    if (!teacherId) return;
+    const cached = getOfflineCache<Teacher>(`teacher_profile_${teacherId}`);
+    if (cached?.data) {
+      setTeacher(cached.data);
     }
+
+    getDoc(doc(db, 'teachers', teacherId))
+      .then((snap) => {
+        if (snap.exists()) {
+          const fresh = { id: snap.id, ...(snap.data() as any) } as Teacher;
+          setTeacher(fresh);
+          setOfflineCache(`teacher_profile_${teacherId}`, fresh);
+        }
+      })
+      .catch(() => {});
   }, [teacherId]);
 
   const handleLogout = () => {
@@ -40,6 +54,7 @@ export default function TeacherPortal({ setRole }: { setRole: (role: string | nu
     localStorage.removeItem('jirvi_student_id');
     localStorage.removeItem('jirvi_student_reg');
     localStorage.removeItem('jirvi_role');
+    clearOfflineCaches();
     navigator.credentials?.preventSilentAccess?.().catch(() => {});
     navigate('/');
   };
@@ -48,9 +63,13 @@ export default function TeacherPortal({ setRole }: { setRole: (role: string | nu
     { name: 'Dashboard', href: '/teacher', icon: LayoutDashboard },
     { name: 'Modules', href: '/teacher/modules', icon: BookOpen },
     { name: 'Lectures', href: '/teacher/lectures', icon: Video },
+    { name: 'Attendance', href: '/teacher/attendance', icon: CalendarCheck },
     { name: 'Assignments', href: '/teacher/assignments', icon: FileText },
+    { name: 'Gradebook', href: '/teacher/gradebook', icon: Award },
     { name: 'Timetable', href: '/teacher/timetable', icon: Calendar },
     { name: 'Materials', href: '/teacher/materials', icon: FileDown },
+    { name: 'Student Q&A', href: '/teacher/qa', icon: MessageSquare },
+    { name: 'Settings', href: '/teacher/settings', icon: Settings },
   ];
 
   // We can just reuse Admin components, but they need to be filtered by assignedModules.
@@ -80,7 +99,7 @@ export default function TeacherPortal({ setRole }: { setRole: (role: string | nu
             >
               <div className="p-6 flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-app)]">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl flex items-center justify-center shrink-0 border border-blue-400/20 shadow-sm"><GraduationCap className="w-6 h-6 text-white" /></div>
+                  <img src="/pwa-192x192.png" alt="JIRVI EDU" className="w-10 h-10 rounded-xl object-cover shrink-0 border border-[var(--border-subtle)] shadow-sm bg-white" />
                   <span className="text-xl font-bold tracking-tight text-[var(--text-main)]">Teacher</span>
                 </div>
                 <button onClick={() => setSidebarOpen(false)} className="text-muted hover:text-[var(--text-main)] p-2 bg-[var(--bg-card)] rounded-xl border border-[var(--border-strong)]">
@@ -110,9 +129,13 @@ export default function TeacherPortal({ setRole }: { setRole: (role: string | nu
               </div>
               <div className="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-app)] shrink-0">
                 <div className="flex items-center mb-4 px-2">
-                  <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold mr-3 shadow-inner">
-                    {teacher?.fullName?.charAt(0) || 'T'}
-                  </div>
+                  {teacher?.photoUrl ? (
+                    <img src={teacher.photoUrl} alt="" className="w-10 h-10 rounded-full object-cover mr-3 border border-[var(--border-subtle)]" />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold mr-3 shadow-inner">
+                      {teacher?.fullName?.charAt(0) || 'T'}
+                    </div>
+                  )}
                   <div className="overflow-hidden">
                     <p className="text-sm font-bold text-[var(--text-main)] truncate">{teacher?.fullName || 'Teacher'}</p>
                     <p className="text-xs text-muted font-medium truncate">{teacher?.email || 'Teacher Portal'}</p>
@@ -134,7 +157,7 @@ export default function TeacherPortal({ setRole }: { setRole: (role: string | nu
       {/* Desktop sidebar */}
       <div className="hidden lg:flex lg:w-72 lg:flex-col lg:fixed lg:inset-y-0 bg-[var(--bg-card)] border-r border-[var(--border-strong)] z-40 print:hidden shadow-lg">
         <div className="p-6 flex items-center gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]">
-          <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl flex items-center justify-center shrink-0 border border-blue-400/20 shadow-sm"><GraduationCap className="w-6 h-6 text-white" /></div>
+          <img src="/pwa-192x192.png" alt="JIRVI EDU" className="w-10 h-10 rounded-xl object-cover shrink-0 border border-[var(--border-subtle)] shadow-sm bg-white" />
           <span className="text-xl font-bold tracking-tight text-[var(--text-main)]">Teacher</span>
         </div>
         <div className="flex-1 overflow-y-auto py-6 px-4 space-y-1.5">
@@ -159,9 +182,13 @@ export default function TeacherPortal({ setRole }: { setRole: (role: string | nu
         </div>
         <div className="p-6 border-t border-[var(--border-subtle)] bg-[var(--bg-app)] shrink-0">
           <div className="flex items-center mb-6">
-            <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold mr-3 shadow-inner">
-              {teacher?.fullName?.charAt(0) || 'T'}
-            </div>
+            {teacher?.photoUrl ? (
+              <img src={teacher.photoUrl} alt="" className="w-10 h-10 rounded-full object-cover mr-3 border border-[var(--border-subtle)]" />
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold mr-3 shadow-inner">
+                {teacher?.fullName?.charAt(0) || 'T'}
+              </div>
+            )}
             <div className="overflow-hidden">
               <p className="text-sm font-bold text-[var(--text-main)] truncate">{teacher?.fullName || 'Teacher'}</p>
               <p className="text-xs text-muted font-medium truncate">{teacher?.email || 'Teacher Portal'}</p>
@@ -190,6 +217,12 @@ export default function TeacherPortal({ setRole }: { setRole: (role: string | nu
             <span className="font-bold text-lg text-[var(--text-main)]">JIRVI EDU</span>
           </div>
 
+          <HeaderSearch
+            role="teacher"
+            assignedModules={teacher?.assignedModules}
+            placeholder="Search modules, assignments, materials..."
+          />
+
           <div className="flex items-center gap-3 ml-auto">
             <PWAInstallButton />
             <ThemeToggle />
@@ -210,9 +243,39 @@ export default function TeacherPortal({ setRole }: { setRole: (role: string | nu
                 <Route path="/" element={<TeacherDashboard teacher={teacher} />} />
                 <Route path="/modules" element={<AdminModules assignedModules={teacher?.assignedModules} />} />
                 <Route path="/lectures" element={<AdminLectures assignedModules={teacher?.assignedModules} />} />
+                <Route path="/attendance" element={<AttendanceManager assignedModules={teacher?.assignedModules} />} />
                 <Route path="/assignments" element={<AdminAssignments assignedModules={teacher?.assignedModules} />} />
+                <Route path="/gradebook" element={<GradebookManager assignedModules={teacher?.assignedModules} />} />
                 <Route path="/timetable" element={<Timetable assignedModules={teacher?.assignedModules} />} />
                 <Route path="/materials" element={<AdminMaterials assignedModules={teacher?.assignedModules} />} />
+                <Route
+                  path="/qa"
+                  element={
+                    <InstructorQA
+                      assignedModules={teacher?.assignedModules}
+                      responderId={teacher?.id || teacherId || 'teacher'}
+                      responderName={teacher?.fullName || 'Instructor'}
+                      responderRole="teacher"
+                    />
+                  }
+                />
+                <Route
+                  path="/settings"
+                  element={
+                    <TeacherSettings
+                      teacher={teacher}
+                      teacherId={teacherId || ''}
+                      onUpdateTeacher={(updates) => {
+                        setTeacher((prev) => {
+                          if (!prev) return prev;
+                          const next = { ...prev, ...updates };
+                          setOfflineCache(`teacher_profile_${next.id}`, next);
+                          return next;
+                        });
+                      }}
+                    />
+                  }
+                />
               </Routes>
             </motion.div>
           </AnimatePresence>

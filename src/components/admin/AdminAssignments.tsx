@@ -3,8 +3,10 @@ import { db, collection, query, onSnapshot, doc, setDoc, deleteDoc, updateDoc, g
 import { Plus, Trash2, FileText, Loader2, Users, CheckCircle, ChevronLeft, X, BookOpen, Calendar, Clock, Upload, ArrowRight, Save, Sparkles } from 'lucide-react';
 import { Module } from '../../types';
 import { motion, AnimatePresence } from 'motion/react';
+import { useUI } from '../UIProvider';
 
 export default function AdminAssignments({ assignedModules }: { assignedModules?: string[] }) {
+  const { toast, confirm } = useUI();
   const [modules, setModules] = useState<Module[]>([]);
   const [selectedModule, setSelectedModule] = useState('');
   const [assignments, setAssignments] = useState<any[]>([]);
@@ -73,16 +75,23 @@ export default function AdminAssignments({ assignedModules }: { assignedModules?
 
       setTitle(''); setDesc(''); setStartTime(''); setDeadline(''); setMarks(''); setFile(null);
       setIsAdding(false);
+      toast.success('Assignment published.');
     } catch (err: any) {
       console.error("Upload failed", err);
-      alert(err.message || "Failed to upload assignment.");
+      toast.error(err.message || "Failed to upload assignment.");
     } finally {
       setUploading(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm('Are you sure you want to permanently delete this assignment and all its submissions?')) {
+    const confirmed = await confirm({
+      title: 'Delete Assignment',
+      message: 'Are you sure you want to permanently delete this assignment and all its submissions?',
+      confirmText: 'Delete Assignment',
+      variant: 'danger',
+    });
+    if (confirmed) {
       try {
         const subsSnap = await getDocs(collection(db, `modules/${selectedModule}/assignments/${id}/submissions`));
         for (const subDoc of subsSnap.docs) {
@@ -91,8 +100,9 @@ export default function AdminAssignments({ assignedModules }: { assignedModules?
         await deleteDoc(doc(db, `modules/${selectedModule}/assignments`, id));
         setAssignments(prev => prev.filter(ast => ast.id !== id));
         if (selectedAssignment?.id === id) setSelectedAssignment(null);
+        toast.success('Assignment deleted.');
       } catch (err: any) {
-        alert(err.message || "Failed to delete assignment.");
+        toast.error(err.message || "Failed to delete assignment.");
       }
     }
   };
@@ -333,6 +343,7 @@ export default function AdminAssignments({ assignedModules }: { assignedModules?
 }
 
 function AssignmentSubmissions({ moduleId, assignment, onBack }: { moduleId: string, assignment: any, onBack: () => void }) {
+  const { toast } = useUI();
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [students, setStudents] = useState<Record<string, any>>({});
   
@@ -385,10 +396,12 @@ function AssignmentSubmissions({ moduleId, assignment, onBack }: { moduleId: str
         if (data.feedback) {
           setFeedbackInput(data.feedback);
         }
+      } else {
+        toast.error("Failed to generate AI feedback.");
       }
     } catch (err) {
       console.error("Feedback error", err);
-      alert("Failed to generate AI feedback.");
+      toast.error("Failed to generate AI feedback.");
     } finally {
       setIsGeneratingFeedback(null);
     }
@@ -412,8 +425,9 @@ function AssignmentSubmissions({ moduleId, assignment, onBack }: { moduleId: str
       });
 
       setGradingId(null);
+      toast.success('Grade and feedback saved.');
     } catch (e: any) {
-      alert("Failed to update grade.");
+      toast.error("Failed to update grade.");
     }
   };
 

@@ -11,6 +11,7 @@ import StudentPortal from './components/StudentPortal';
 import TeacherPortal from './components/TeacherPortal';
 import PWAInstallPrompt from './components/PWAInstallPrompt';
 import OfflineIndicator from './components/OfflineIndicator';
+import { UIProvider } from './components/UIProvider';
 
 export default function App() {
   const [role, setRole] = useState<string | null>(sessionStorage.getItem('jirvi_role') || localStorage.getItem('jirvi_role'));
@@ -51,16 +52,18 @@ export default function App() {
   }, [role]);
 
   return (
-    <Router>
-      <PWAInstallPrompt />
-      <OfflineIndicator />
-      <Routes>
-        <Route path="/" element={role ? <Navigate to={role === 'admin' ? "/admin" : role === 'teacher' ? "/teacher" : "/student"} /> : <Login setRole={setRole} />} />
-        <Route path="/admin/*" element={role === 'admin' ? <AdminPortal setRole={setRole} /> : <Navigate to="/" />} />
-        <Route path="/teacher/*" element={role === 'teacher' ? <TeacherPortal setRole={setRole} /> : <Navigate to="/" />} />
-        <Route path="/student/*" element={role === 'student' ? <StudentPortal setRole={setRole} /> : <Navigate to="/" />} />
-      </Routes>
-    </Router>
+    <UIProvider>
+      <Router>
+        <PWAInstallPrompt />
+        <OfflineIndicator />
+        <Routes>
+          <Route path="/" element={role ? <Navigate to={role === 'admin' ? "/admin" : role === 'teacher' ? "/teacher" : "/student"} /> : <Login setRole={setRole} />} />
+          <Route path="/admin/*" element={role === 'admin' ? <AdminPortal setRole={setRole} /> : <Navigate to="/" />} />
+          <Route path="/teacher/*" element={role === 'teacher' ? <TeacherPortal setRole={setRole} /> : <Navigate to="/" />} />
+          <Route path="/student/*" element={role === 'student' ? <StudentPortal setRole={setRole} /> : <Navigate to="/" />} />
+        </Routes>
+      </Router>
+    </UIProvider>
   );
 }
 

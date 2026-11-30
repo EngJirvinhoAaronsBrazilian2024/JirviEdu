@@ -1,12 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { db, collection, getDocs, query, doc, getDoc, mutationEmitter } from '../lib/db';
 import { format, startOfWeek, endOfWeek, isSameDay, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, subMonths, isSameMonth } from 'date-fns';
-import { Video, Calendar, ChevronLeft, ChevronRight, BookOpen } from 'lucide-react';
+import { Video, Calendar, ChevronLeft, ChevronRight, BookOpen, WifiOff } from 'lucide-react';
 import { Module } from '../types';
+import { TimetableSkeleton } from './Skeleton';
+import { getOfflineCache, setOfflineCache } from '../lib/offlineCache';
 
 export default function Timetable({ studentId, assignedModules }: { studentId?: string, assignedModules?: string[] }) {
+  const cacheKey = `timetable_${studentId || (assignedModules ? assignedModules.join('_') : 'all')}`;
   const [lectures, setLectures] = useState<{mod: Module, lec: any}[]>([]);
   const [loading, setLoading] = useState(true);
+  const [cachedAt, setCachedAt] = useState<number | null>(null);
+  const [isUsingCache, setIsUsingCache] = useState(false);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
 
@@ -14,6 +19,14 @@ export default function Timetable({ studentId, assignedModules }: { studentId?: 
     let isMounted = true;
     let isFetching = false;
     let lastHash = '';
+
+    const cached = getOfflineCache<{mod: Module, lec: any}[]>(cacheKey);
+    if (cached?.data) {
+      setLectures(cached.data);
+      lastHash = JSON.stringify(cached.data);
+      setCachedAt(cached.updatedAt);
+      setLoading(false);
+    }
 
     const fetchLectures = async () => {
       if (isFetching) return;
@@ -52,22 +65,32 @@ export default function Timetable({ studentId, assignedModules }: { studentId?: 
           setLectures(allLecs);
           lastHash = newHash;
         }
+        const savedAt = setOfflineCache(cacheKey, allLecs);
+        setCachedAt(savedAt);
+        setIsUsingCache(false);
       } catch (err) {
         console.error(err);
+        if (isMounted && cached?.data) {
+          setIsUsingCache(true);
+        }
       } finally {
         isFetching = false;
         if (isMounted) setLoading(false);
       }
     };
     
-    fetchLectures();
+    if (typeof navigator !== 'undefined' && !navigator.onLine && cached?.data) {
+      setIsUsingCache(true);
+    } else {
+      fetchLectures();
+    }
     
     const unsub = mutationEmitter.subscribe(fetchLectures);
     return () => {
       isMounted = false;
       unsub();
     };
-  }, [studentId]);
+  }, [studentId, cacheKey]);
 
   const handlePrevMonth = () => setCurrentDate(subMonths(currentDate, 1));
   const handleNextMonth = () => setCurrentDate(addMonths(currentDate, 1));
@@ -91,12 +114,16 @@ export default function Timetable({ studentId, assignedModules }: { studentId?: 
           </h1>
           <p className="text-xs md:text-sm text-muted mt-1">Calendar view of all scheduled classes.</p>
         </div>
+        {isUsingCache && cachedAt && (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-xs font-bold">
+            <WifiOff className="w-3.5 h-3.5" />
+            Offline copy • Saved {format(new Date(cachedAt), 'MMM d, HH:mm')}
+          </span>
+        )}
       </div>
 
       {loading ? (
-        <div className="flex premium-card min-h-[400px] justify-center items-center">
-           <p className="text-muted">Loading timetable...</p>
-        </div>
+        <TimetableSkeleton />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
           {/* Calendar View */}

@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { BookOpen, AlertCircle, ArrowRight, Loader2, Eye, EyeOff, GraduationCap } from 'lucide-react';
-import { compare } from 'bcrypt-ts';
-import { authenticateStudent, authenticateTeacher } from '../lib/db';
+import { BookOpen, AlertCircle, ArrowRight, Loader2, Eye, EyeOff, KeyRound, X, Send } from 'lucide-react';
+import { authenticateStudent, authenticateTeacher, db, doc, setDoc } from '../lib/db';
+import { verifyAdminPassword } from '../lib/adminAuth';
 import { isSupabaseConfigured } from '../lib/supabase';
 import ThemeToggle from './ThemeToggle';
 import PWAInstallButton from './PWAInstallButton';
+import { useUI } from './UIProvider';
 import { logActivity } from '../lib/activity-logger';
 import { motion, AnimatePresence } from 'motion/react';
 import loginCover from '../assets/images/login_cover_1786033509563.jpg';
@@ -14,8 +15,13 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(localStorage.getItem('jirvi_saved_reg') !== null);
+  const { toast } = useUI();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [forgotModalOpen, setForgotModalOpen] = useState(false);
+  const [resetReg, setResetReg] = useState('');
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetSending, setResetSending] = useState(false);
 
   useEffect(() => {
     localStorage.removeItem('jirvi_saved_password');
@@ -85,7 +91,7 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
     }
 
     if (cleanReg.toUpperCase() === 'REG-ADMIN-2026') {
-      const isValidAdmin = await compare(password, '$2b$10$dH1kydb21BVMDG/khog4velymZr.CYZ5eI8g8Byr79iMfdL5.dFAS');
+      const isValidAdmin = await verifyAdminPassword(password);
       if (isValidAdmin) {
         sessionStorage.clear();
         sessionStorage.setItem('jirvi_role', 'admin');
@@ -228,9 +234,11 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
         {/* Right Side: Login Form */}
         <div className="w-full md:w-1/2 p-8 sm:p-12 lg:p-16 flex flex-col justify-center bg-[var(--bg-card)]">
           <div className="flex flex-col items-center justify-center mb-10 text-center">
-            <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl flex items-center justify-center shadow-xl shadow-blue-500/30 mb-5 border border-blue-400/20">
-              <GraduationCap className="w-10 h-10 text-white" />
-            </div>
+            <img
+              src="/pwa-192x192.png"
+              alt="JIRVI EDU"
+              className="w-16 h-16 rounded-2xl object-cover shadow-xl mb-5 border border-[var(--border-subtle)] bg-white"
+            />
             <span className="text-3xl font-extrabold tracking-tight text-[var(--text-main)] mb-6 bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600">JIRVI EDU</span>
             <h2 className="text-3xl font-bold text-[var(--text-main)] mb-2">Welcome Back</h2>
             <p className="text-muted">Please sign in to your account</p>
@@ -321,9 +329,17 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
                 </div>
                 <span className="text-sm font-medium text-[var(--text-main)] group-hover:text-blue-600 transition-colors">Remember me</span>
               </label>
-              <a href="#" className="text-sm font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">
+              <button
+                type="button"
+                onClick={() => {
+                  setResetReg(regNumber.trim());
+                  setResetEmail('');
+                  setForgotModalOpen(true);
+                }}
+                className="text-sm font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
+              >
                 Forgot password?
-              </a>
+              </button>
             </div>
 
             <button
@@ -349,6 +365,113 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
           </div>
         </div>
       </motion.div>
+
+      <AnimatePresence>
+        {forgotModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+            onClick={() => setForgotModalOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-2xl bg-[var(--bg-card)] border border-[var(--border-strong)] shadow-2xl overflow-hidden"
+            >
+              <div className="px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-app)] flex items-center justify-between">
+                <h3 className="text-lg font-bold text-[var(--text-main)] flex items-center gap-2">
+                  <KeyRound className="w-5 h-5 text-blue-500" />
+                  Password Reset Request
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setForgotModalOpen(false)}
+                  className="p-1.5 rounded-lg text-muted hover:text-[var(--text-main)]"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const cleanId = resetReg.trim();
+                  if (!cleanId) return;
+                  setResetSending(true);
+                  try {
+                    if (isSupabaseConfigured) {
+                      const notifId = `reset_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+                      await setDoc(doc(db, 'notifications', notifId), {
+                        userId: 'admin',
+                        title: 'Password Reset Requested',
+                        message: `Account "${cleanId}" requested a password reset.${resetEmail.trim() ? ` Contact email: ${resetEmail.trim()}` : ''}`,
+                        read: false,
+                        createdAt: Date.now(),
+                      });
+                    }
+                    toast.success('If your registration number is registered, a reset request has been sent to the administrator.');
+                    setForgotModalOpen(false);
+                  } catch {
+                    toast.error('Unable to submit reset request right now. Please contact your institution administrator.');
+                  } finally {
+                    setResetSending(false);
+                  }
+                }}
+                className="p-6 space-y-4"
+              >
+                <p className="text-sm text-muted leading-relaxed">
+                  Enter your registration number below to notify an administrator to reset your password. Once signed in, you can also update your password anytime from <strong>Settings</strong>.
+                </p>
+                <div className="space-y-1.5">
+                  <label className="block text-sm font-semibold text-[var(--text-main)]">
+                    Registration Number
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={resetReg}
+                    onChange={(e) => setResetReg(e.target.value)}
+                    placeholder="REG-XXXX-XXXX or TEA-XXXX-XXXX"
+                    className="block w-full rounded-xl border border-[var(--border-strong)] px-4 py-2.5 text-sm text-[var(--text-main)] bg-[var(--bg-app)] focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-sm font-semibold text-[var(--text-main)]">
+                    Contact Email (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="block w-full rounded-xl border border-[var(--border-strong)] px-4 py-2.5 text-sm text-[var(--text-main)] bg-[var(--bg-app)] focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+                <div className="pt-2 flex justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setForgotModalOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-[var(--border-strong)] text-sm font-semibold text-[var(--text-main)] hover:bg-[var(--bg-app)]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={resetSending || !resetReg.trim()}
+                    className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                  >
+                    {resetSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                    Send Request
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

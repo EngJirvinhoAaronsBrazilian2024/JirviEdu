@@ -5,8 +5,11 @@ import { BookOpen, Check, Save, Loader2, Lock, Plus, CheckCircle, GraduationCap 
 import clsx from 'clsx';
 import { Module } from '../../types';
 import { motion, AnimatePresence } from 'motion/react';
+import { useUI } from '../UIProvider';
+import { CardGridSkeleton } from '../Skeleton';
 
 export default function StudentModules({ studentId }: { studentId: string }) {
+  const { toast } = useUI();
   const [modules, setModules] = useState<Module[]>([]);
   const [initialEnrolled, setInitialEnrolled] = useState<Set<string>>(new Set());
   const [selectedModuleIds, setSelectedModuleIds] = useState<Set<string>>(new Set());
@@ -70,10 +73,10 @@ export default function StudentModules({ studentId }: { studentId: string }) {
         }
       }
       setInitialEnrolled(new Set(selectedModuleIds));
-      // Optionally show a toast here instead of alert
+      toast.success('Module enrollment updated!');
     } catch (err: any) {
       console.error(err);
-      alert("Failed to save changes. Please try again.");
+      toast.error('Failed to save changes. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -152,10 +155,7 @@ export default function StudentModules({ studentId }: { studentId: string }) {
       </div>
 
       {loading ? (
-        <div className="py-24 flex flex-col items-center justify-center">
-          <Loader2 className="w-10 h-10 animate-spin text-indigo-500 mb-4" />
-          <p className="text-[var(--text-main)] font-semibold">Loading curriculum...</p>
-        </div>
+        <CardGridSkeleton count={6} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           <AnimatePresence mode="popLayout">

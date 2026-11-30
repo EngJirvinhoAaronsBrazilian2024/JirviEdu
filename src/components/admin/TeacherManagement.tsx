@@ -5,8 +5,11 @@ import { Plus, Trash2, Edit2, Loader2, X, CheckCircle, Shield } from 'lucide-rea
 import { Teacher, Module } from '../../types';
 import { motion, AnimatePresence } from 'motion/react';
 import MultiSelect from './MultiSelect';
+import { useUI } from '../UIProvider';
+import { TableSkeleton } from '../Skeleton';
 
 export default function TeacherManagement() {
+  const { toast, confirm } = useUI();
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [modules, setModules] = useState<Module[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,9 +76,10 @@ export default function TeacherManagement() {
         await setDoc(doc(db, 'teacher_passwords', id), { passwordHash });
       }
       setModalOpen(false);
+      toast.success(editingTeacher ? 'Teacher account updated.' : 'Teacher account created.');
     } catch (err) {
       console.error(err);
-      alert('Error saving teacher.');
+      toast.error('Error saving teacher.');
     } finally {
       setIsSaving(false);
     }
@@ -100,9 +104,21 @@ export default function TeacherManagement() {
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm('Delete this teacher permanently?')) {
-      await deleteDoc(doc(db, 'teachers', id));
-      await deleteDoc(doc(db, 'teacher_passwords', id));
+    const confirmed = await confirm({
+      title: 'Delete Teacher',
+      message: 'Are you sure you want to delete this teacher account permanently? This action cannot be undone.',
+      confirmText: 'Delete Teacher',
+      variant: 'danger',
+    });
+    if (confirmed) {
+      try {
+        await deleteDoc(doc(db, 'teachers', id));
+        await deleteDoc(doc(db, 'teacher_passwords', id));
+        toast.success('Teacher deleted.');
+      } catch (err) {
+        console.error(err);
+        toast.error('Failed to delete teacher.');
+      }
     }
   };
 
@@ -131,7 +147,7 @@ export default function TeacherManagement() {
           </thead>
           <tbody className="divide-y divide-[var(--border-subtle)] bg-[var(--bg-card)]">
             {loading ? (
-              <tr><td colSpan={4} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin text-indigo-500 mx-auto"/></td></tr>
+              <tr><td colSpan={4} className="p-0"><TableSkeleton rows={4} /></td></tr>
             ) : teachers.map(t => (
               <tr key={t.id} className="hover:bg-[var(--bg-app)] transition-colors">
                 <td className="px-6 py-5">

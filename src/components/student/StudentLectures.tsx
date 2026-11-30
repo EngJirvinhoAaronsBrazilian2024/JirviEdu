@@ -5,6 +5,7 @@ import { Video, Calendar as CalendarIcon, Clock, ExternalLink, PlayCircle, BookO
 import { Module } from '../../types';
 import { motion, AnimatePresence } from 'motion/react';
 import clsx from 'clsx';
+import { CardGridSkeleton } from '../Skeleton';
 
 export default function StudentLectures({ studentId }: { studentId: string }) {
   const [modules, setModules] = useState<Module[]>([]);
@@ -130,10 +131,7 @@ export default function StudentLectures({ studentId }: { studentId: string }) {
       </div>
 
       {loading ? (
-        <div className="py-24 flex flex-col items-center justify-center">
-          <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4" />
-          <p className="text-[var(--text-main)] font-semibold">Loading your schedule...</p>
-        </div>
+        <CardGridSkeleton count={6} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <AnimatePresence mode="popLayout">
