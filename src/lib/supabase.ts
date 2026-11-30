@@ -1,12 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
 
-const metaEnv = (typeof import.meta !== 'undefined' && (import.meta as any).env) || {};
-const procEnv = (typeof process !== 'undefined' && process.env) || {};
+const procEnv = typeof process !== 'undefined' && process.env ? process.env : {};
 
-const rawUrl = String(metaEnv.VITE_SUPABASE_URL || procEnv.VITE_SUPABASE_URL || '').trim();
+const rawUrl = String(
+  import.meta.env?.VITE_SUPABASE_URL || procEnv.VITE_SUPABASE_URL || ''
+).trim();
 const supabaseUrl = rawUrl === '/' ? '' : rawUrl.replace(/\/$/, '');
 const supabaseAnonKey = String(
-  metaEnv.VITE_SUPABASE_ANON_KEY || procEnv.VITE_SUPABASE_ANON_KEY || ''
+  import.meta.env?.VITE_SUPABASE_ANON_KEY || procEnv.VITE_SUPABASE_ANON_KEY || ''
 ).trim();
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
@@ -21,4 +22,3 @@ export const supabase = createClient(
   supabaseUrl || 'https://placeholder.supabase.co',
   supabaseAnonKey || 'placeholder-anon-key'
 );
-
