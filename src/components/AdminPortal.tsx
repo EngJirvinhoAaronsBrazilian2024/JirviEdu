@@ -14,6 +14,7 @@ import StudentPerformance from './admin/StudentPerformance';
 import { isStrongPassword } from '../lib/security';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, PieChart, Pie, Cell, Legend } from 'recharts';
 import ThemeToggle from './ThemeToggle';
+import PWAInstallButton from './PWAInstallButton';
 import { motion, AnimatePresence } from 'motion/react';
 import { GraduationCap } from 'lucide-react';
 
@@ -33,9 +34,11 @@ export default function AdminPortal({ setRole }: { setRole: (role: string | null
 
   const handleLogout = () => {
     sessionStorage.clear();
+    localStorage.removeItem('jirvi_remember_me');
     localStorage.removeItem('jirvi_role');
     localStorage.removeItem('jirvi_student_reg');
     localStorage.removeItem('jirvi_student_id');
+    navigator.credentials?.preventSilentAccess?.().catch(() => {});
     setRole(null);
     navigate('/');
   };
@@ -180,6 +183,7 @@ export default function AdminPortal({ setRole }: { setRole: (role: string | null
             </div>
 
             <div className="flex items-center gap-3 sm:gap-5">
+              <PWAInstallButton />
               <ThemeToggle />
               <NotificationBell userId="admin" />
             </div>

@@ -4,6 +4,7 @@ import { compare } from 'bcrypt-ts';
 import { authenticateStudent, authenticateTeacher } from '../lib/db';
 import { isSupabaseConfigured } from '../lib/supabase';
 import ThemeToggle from './ThemeToggle';
+import PWAInstallButton from './PWAInstallButton';
 import { logActivity } from '../lib/activity-logger';
 import { motion, AnimatePresence } from 'motion/react';
 import loginCover from '../assets/images/login_cover_1786033509563.jpg';
@@ -18,7 +19,46 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
 
   useEffect(() => {
     localStorage.removeItem('jirvi_saved_password');
+
+    let cancelled = false;
+    const loadSavedCredential = async () => {
+      try {
+        if ('credentials' in navigator && navigator.credentials?.get) {
+          const cred = (await navigator.credentials.get({
+            password: true,
+            mediation: 'optional',
+          } as any)) as any;
+          if (!cancelled && cred && cred.type === 'password') {
+            if (cred.id) setRegNumber(cred.id);
+            if (cred.password) setPassword(cred.password);
+          }
+        }
+      } catch {
+        // Ignore if Credential Management API is unavailable or blocked in frame
+      }
+    };
+
+    loadSavedCredential();
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  const saveBrowserCredential = async (username: string, secret: string, displayName?: string) => {
+    try {
+      const PasswordCred = (window as any).PasswordCredential;
+      if (PasswordCred && navigator.credentials?.store) {
+        const cred = new PasswordCred({
+          id: username,
+          name: displayName || username,
+          password: secret,
+        });
+        await navigator.credentials.store(cred);
+      }
+    } catch {
+      // Ignore if browser or iframe policy disallows Credential Management API
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,6 +91,14 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
         sessionStorage.setItem('jirvi_role', 'admin');
         localStorage.removeItem(attemptsKey);
         localStorage.removeItem(lockoutKey);
+        if (rememberMe) {
+          localStorage.setItem('jirvi_remember_me', 'true');
+          localStorage.setItem('jirvi_role', 'admin');
+          await saveBrowserCredential('REG-ADMIN-2026', password, 'Administrator');
+        } else {
+          localStorage.removeItem('jirvi_remember_me');
+          localStorage.removeItem('jirvi_role');
+        }
         setRole('admin');
         logActivity('Login', 'Admin logged into the system', 'admin', 'admin');
         return;
@@ -108,10 +156,13 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
         localStorage.removeItem(lockoutKey);
         
         if (rememberMe) {
+          localStorage.setItem('jirvi_remember_me', 'true');
           localStorage.setItem('jirvi_student_reg', canonicalReg);
           localStorage.setItem('jirvi_student_id', docSnap.id);
           localStorage.setItem('jirvi_role', roleToSet);
+          await saveBrowserCredential(canonicalReg, password, userData.fullName);
         } else {
+          localStorage.removeItem('jirvi_remember_me');
           localStorage.removeItem('jirvi_student_reg');
           localStorage.removeItem('jirvi_student_id');
           localStorage.removeItem('jirvi_role');
@@ -136,7 +187,8 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
         <div className="absolute bottom-0 right-1/4 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl mix-blend-multiply dark:mix-blend-screen" />
       </div>
       
-      <div className="absolute top-6 right-6 z-50">
+      <div className="absolute top-6 right-6 z-50 flex items-center gap-2.5">
+        <PWAInstallButton />
         <ThemeToggle />
       </div>
 
@@ -184,7 +236,7 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
             <p className="text-muted">Please sign in to your account</p>
           </div>
 
-          <form className="space-y-5" onSubmit={handleSubmit}>
+          <form method="post" autoComplete="on" className="space-y-5" onSubmit={handleSubmit}>
             <AnimatePresence>
               {error && (
                 <motion.div 
@@ -206,8 +258,9 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
               <div className="relative">
                 <input
                   id="regNumber"
-                  name="regNumber"
+                  name="username"
                   type="text"
+                  autoComplete="username"
                   required
                   value={regNumber}
                   onChange={(e) => setRegNumber(e.target.value)}
@@ -226,6 +279,8 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
                   id="password"
                   name="password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="block w-full rounded-xl border border-[var(--border-strong)] px-4 py-3 pr-12 placeholder:text-muted focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10 text-[var(--text-main)] bg-[var(--bg-app)] transition-all"

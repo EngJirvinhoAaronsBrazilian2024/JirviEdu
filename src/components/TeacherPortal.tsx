@@ -4,6 +4,7 @@ import { LayoutDashboard, Users, BookOpen, Video, FileText, Settings, LogOut, Me
 import clsx from 'clsx';
 import { motion, AnimatePresence } from 'motion/react';
 import ThemeToggle from './ThemeToggle';
+import PWAInstallButton from './PWAInstallButton';
 import NotificationBell from './NotificationBell';
 
 import AdminModules from './admin/AdminModules';
@@ -35,9 +36,11 @@ export default function TeacherPortal({ setRole }: { setRole: (role: string | nu
   const handleLogout = () => {
     setRole(null);
     sessionStorage.clear();
+    localStorage.removeItem('jirvi_remember_me');
     localStorage.removeItem('jirvi_student_id');
     localStorage.removeItem('jirvi_student_reg');
     localStorage.removeItem('jirvi_role');
+    navigator.credentials?.preventSilentAccess?.().catch(() => {});
     navigate('/');
   };
 
@@ -188,6 +191,7 @@ export default function TeacherPortal({ setRole }: { setRole: (role: string | nu
           </div>
 
           <div className="flex items-center gap-3 ml-auto">
+            <PWAInstallButton />
             <ThemeToggle />
             {teacher?.id && <NotificationBell userId={teacher.id} />}
           </div>

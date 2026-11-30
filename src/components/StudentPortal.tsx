@@ -11,6 +11,7 @@ import { Student, Module } from '../types';
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, isSameMonth, isSameDay, addDays, isToday } from 'date-fns';
 import { ResponsiveContainer, PieChart as RePieChart, Pie, Cell, Tooltip, LineChart, Line, XAxis, YAxis, CartesianGrid } from 'recharts';
 import ThemeToggle from './ThemeToggle';
+import PWAInstallButton from './PWAInstallButton';
 import NotificationBell from './NotificationBell';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -61,9 +62,11 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
 
   const handleLogout = () => {
     sessionStorage.clear();
+    localStorage.removeItem('jirvi_remember_me');
     localStorage.removeItem('jirvi_role');
     localStorage.removeItem('jirvi_student_reg');
     localStorage.removeItem('jirvi_student_id');
+    navigator.credentials?.preventSilentAccess?.().catch(() => {});
     setRole(null);
     navigate('/');
   };
@@ -215,6 +218,7 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
             </div>
 
             <div className="flex items-center gap-3 sm:gap-5">
+              <PWAInstallButton />
               <ThemeToggle />
               
               {student?.id && <NotificationBell userId={student.id} />}

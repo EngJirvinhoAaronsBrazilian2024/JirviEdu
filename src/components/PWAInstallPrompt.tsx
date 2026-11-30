@@ -58,7 +58,7 @@ export default function PWAInstallPrompt() {
       <div className="flex items-start gap-4">
         <div className="w-12 h-12 shrink-0 rounded-xl overflow-hidden shadow-sm border border-gray-100 dark:border-gray-800">
           <img 
-            src="/icon-192.png" 
+            src="/pwa-192x192.png" 
             alt="JIRVI EDU App Icon" 
             className="w-full h-full object-cover"
           />
