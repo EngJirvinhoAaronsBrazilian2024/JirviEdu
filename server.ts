@@ -8,14 +8,26 @@ dotenv.config();
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
 
-  app.use(express.json());
+  app.disable("x-powered-by");
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    next();
+  });
+  app.use(express.json({ limit: "1mb" }));
+
+  app.get("/api/health", (_req, res) => {
+    res.json({ status: "ok" });
+  });
 
   // AI Summarize Announcement
   app.post("/api/summarize", async (req, res) => {
     try {
-      const { text } = req.body;
+      const { text } = req.body ?? {};
+      if (typeof text !== "string" || !text.trim() || text.length > 20000) {
+        return res.status(400).json({ error: "Invalid announcement text" });
+      }
       if (!process.env.GEMINI_API_KEY) {
         return res.status(500).json({ error: "Gemini API key not configured" });
       }
@@ -36,7 +48,17 @@ async function startServer() {
   // AI Grading Assistant
   app.post("/api/feedback", async (req, res) => {
     try {
-      const { assignmentTitle, studentSubmission } = req.body;
+      const { assignmentTitle, studentSubmission } = req.body ?? {};
+      if (
+        typeof assignmentTitle !== "string" ||
+        !assignmentTitle.trim() ||
+        assignmentTitle.length > 500 ||
+        typeof studentSubmission !== "string" ||
+        !studentSubmission.trim() ||
+        studentSubmission.length > 50000
+      ) {
+        return res.status(400).json({ error: "Invalid assignment or submission payload" });
+      }
       if (!process.env.GEMINI_API_KEY) {
         return res.status(500).json({ error: "Gemini API key not configured" });
       }
@@ -58,6 +80,10 @@ ${studentSubmission}`,
     }
   });
 
+  app.use("/api/*", (_req, res) => {
+    res.status(404).json({ error: "API route not found" });
+  });
+
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
@@ -68,7 +94,7 @@ ${studentSubmission}`,
   } else {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.get('*', (req, res) => {
+    app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

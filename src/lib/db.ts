@@ -1,4 +1,4 @@
-import { insforge } from "./supabase";
+import { supabase } from "./supabase";
 export const db = {};
 export const storage = {};
 export function collection(dbInstance: any, path: string) {
@@ -67,22 +67,22 @@ export async function getDoc(docRef: any) {
   if (table === 'enrollments' || table === 'submissions') {
     idField = 'student_id';
   }
-  let q: any = insforge.database.from(table).select('*').eq(idField, docId);
+  let q: any = supabase.from(table).select('*').eq(idField, docId);
   for (const [k, v] of Object.entries(conditions)) {
     if (table === 'submissions' && k === 'module_id') continue;
     q = q.eq(k, v);
   }
-  const { data, error } = await q.single();
+  const { data, error } = await q.maybeSingle();
   if (error || !data) {
     return { exists: () => false, data: () => null, id: docId };
   }
-  let resultData = snakeToCamel(data);
+  const resultData = snakeToCamel(data);
   return { exists: () => true, data: () => resultData, id: docId };
 }
 export async function getDocs(queryRef: any) {
   const { table, conditions } = parsePath(queryRef.path);
   
-  let q: any = insforge.database.from(table).select('*');
+  let q: any = supabase.from(table).select('*');
   for (const [k, v] of Object.entries(conditions)) {
     if (table === 'submissions' && k === 'module_id') continue;
     q = q.eq(k, v);
@@ -101,10 +101,10 @@ export async function getDocs(queryRef: any) {
   }
   const { data, error } = await q;
   if (error) throw error;
-  const docs = data.map((d: any) => {
-    let resultData = snakeToCamel(d);
+  const docs = (data || []).map((d: any) => {
+    const resultData = snakeToCamel(d);
     return {
-      id: d.id || d.student_id, // fallback for enrollments/submissions
+      id: d.id || d.student_id,
       data: () => resultData
     };
   });
@@ -125,71 +125,85 @@ class LocalEmitter {
   }
 }
 export const mutationEmitter = new LocalEmitter();
-export async function setDoc(docRef: any, data: any, options: { merge?: boolean } = {}) {
+export async function setDoc(docRef: any, data: any, _options: { merge?: boolean } = {}) {
   const { table, docId, conditions } = parsePath(docRef.path);
-  let d = { ...data };
+  const d = { ...data };
   if (table === 'students' || table === 'teachers') {
     if ('password' in d) {
       if (d.password) {
         const passTable = table === 'students' ? 'student_passwords' : 'teacher_passwords';
-        try { await insforge.database.from(passTable).upsert({ id: docId, password_hash: d.password }); } catch (e) { console.warn('password update failed', e); }
+        try {
+          await supabase.from(passTable).upsert({ id: docId, password_hash: d.password }, { onConflict: 'id' });
+        } catch (e) {
+          console.warn('password update failed', e);
+        }
       }
       delete d.password;
     }
   }
-  let payload = camelToSnake({ ...d, ...conditions });
+  const payload = camelToSnake({ ...d, ...conditions });
   if (table === 'submissions') delete payload.module_id;
-  if (table === 'enrollments' || table === 'submissions') {
+
+  let onConflict = 'id';
+  if (table === 'enrollments') {
     payload.student_id = docId;
-    let queryObj: any = insforge.database.from(table).select('id').eq('student_id', docId);
+    onConflict = 'student_id,module_id';
+  } else if (table === 'submissions') {
+    payload.student_id = docId;
+    onConflict = 'assignment_id,student_id';
+    let queryObj: any = supabase.from('submissions').select('id').eq('student_id', docId);
     for (const [k, v] of Object.entries(conditions)) {
+      if (k === 'module_id') continue;
       queryObj = queryObj.eq(k, v);
     }
-    const { data: existingData } = await queryObj.single();
+    const { data: existingData } = await queryObj.maybeSingle();
     if (existingData && existingData.id) {
-       payload.id = existingData.id;
+      payload.id = existingData.id;
     }
   } else {
     payload.id = docId;
   }
-  if (options.merge) {
-    const { error } = await insforge.database.from(table).upsert(payload);
-    if (error) throw error;
-  } else {
-    const { error } = await insforge.database.from(table).upsert(payload);
-    if (error) throw error;
-  }
+
+  const { error } = await supabase.from(table).upsert(payload, { onConflict });
+  if (error) throw error;
   mutationEmitter.emit();
 }
 export async function updateDoc(docRef: any, data: any) {
   const { table, docId, conditions } = parsePath(docRef.path);
-  let d = { ...data };
+  const d = { ...data };
   if (table === 'students' || table === 'teachers') {
     if ('password' in d) {
       if (d.password) {
         const passTable = table === 'students' ? 'student_passwords' : 'teacher_passwords';
-        try { await insforge.database.from(passTable).upsert({ id: docId, password_hash: d.password }); } catch (e) { console.warn('password update failed', e); }
+        try {
+          await supabase.from(passTable).upsert({ id: docId, password_hash: d.password }, { onConflict: 'id' });
+        } catch (e) {
+          console.warn('password update failed', e);
+        }
       }
       delete d.password;
     }
   }
-  let q: any = insforge.database.from(table).update(camelToSnake(d));
-  if (table === 'enrollments' || table === 'submissions') {
-    q = q.eq('student_id', docId);
-  } else {
-    q = q.eq('id', docId);
+  const snakeData = camelToSnake(d);
+  if (Object.keys(snakeData).length > 0) {
+    let q: any = supabase.from(table).update(snakeData);
+    if (table === 'enrollments' || table === 'submissions') {
+      q = q.eq('student_id', docId);
+    } else {
+      q = q.eq('id', docId);
+    }
+    for (const [k, v] of Object.entries(conditions)) {
+      if (table === 'submissions' && k === 'module_id') continue;
+      q = q.eq(k, v);
+    }
+    const { error } = await q;
+    if (error) throw error;
   }
-  for (const [k, v] of Object.entries(conditions)) {
-    if (table === 'submissions' && k === 'module_id') continue;
-    q = q.eq(k, v);
-  }
-  const { error } = await q;
-  if (error) throw error;
   mutationEmitter.emit();
 }
 export async function deleteDoc(docRef: any) {
   const { table, docId, conditions } = parsePath(docRef.path);
-  let q: any = insforge.database.from(table).delete();
+  let q: any = supabase.from(table).delete();
   if (table === 'enrollments' || table === 'submissions') {
     q = q.eq('student_id', docId);
   } else {
@@ -208,7 +222,7 @@ export async function addDoc(collectionRef: any, data: any) {
   const id = Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
   const payload = camelToSnake({ id, ...data });
   
-  const { error } = await insforge.database.from(table).insert([payload]);
+  const { error } = await supabase.from(table).insert([payload]);
   if (error) throw error;
   mutationEmitter.emit();
   return { id };
@@ -245,7 +259,7 @@ export function onSnapshot(ref: any, callback: Function, errorCb?: Function) {
     } finally {
       isFetching = false;
       if (isMounted) {
-        timeoutId = setTimeout(fetchData, 30000); // Wait 7.5s before polling again to reduce load
+        timeoutId = setTimeout(fetchData, 30000);
       }
     }
   };
@@ -264,29 +278,38 @@ export function onSnapshot(ref: any, callback: Function, errorCb?: Function) {
     unsubMutation();
   };
 }
-// Storage Mocks
-export function ref(storageInstance: any, path: string) {
+// Storage helpers
+export function ref(_storageInstance: any, path: string) {
   return { path };
 }
 export async function uploadBytes(storageRef: any, file: File) {
-  const { data, error } = await insforge.storage.from('files').upload(storageRef.path, file);
+  const { error } = await supabase.storage.from('files').upload(storageRef.path, file, {
+    upsert: true
+  });
   if (error) throw error;
   return { ref: storageRef };
 }
 export async function getDownloadURL(storageRef: any) {
-  const { data } = insforge.storage.from('files').getPublicUrl(storageRef.path);
+  const { data } = supabase.storage.from('files').getPublicUrl(storageRef.path);
   return data.publicUrl;
 }
-import { hash, compare } from 'bcrypt-ts';
+import { compare } from 'bcrypt-ts';
 export async function authenticateTeacher(regNumber: string, passwordStr: string) {
   try {
-    let q: any = insforge.database.from('teachers').select('*').eq('reg_number', regNumber);
-    const { data, error } = await q.single();
+    const { data, error } = await supabase
+      .from('teachers')
+      .select('*')
+      .eq('reg_number', regNumber)
+      .maybeSingle();
     if (error) console.error("Error fetching teacher:", error);
     if (!data) return null;
-    let resultData = snakeToCamel(data);
+    const resultData = snakeToCamel(data);
     
-    const { data: passData, error: passError } = await insforge.database.from('teacher_passwords').select('*').eq('id', data.id).single();
+    const { data: passData } = await supabase
+      .from('teacher_passwords')
+      .select('*')
+      .eq('id', data.id)
+      .maybeSingle();
     if (!passData) {
       if (passwordStr === 'password123' || passwordStr === regNumber || passwordStr === 'password') {
         return { id: data.id, data: () => resultData };
@@ -317,13 +340,20 @@ export async function authenticateTeacher(regNumber: string, passwordStr: string
 
 export async function authenticateStudent(regNumber: string, passwordStr: string) {
   try {
-    let q: any = insforge.database.from('students').select('*').eq('reg_number', regNumber);
-    const { data, error } = await q.single();
+    const { data, error } = await supabase
+      .from('students')
+      .select('*')
+      .eq('reg_number', regNumber)
+      .maybeSingle();
     if (error) console.error("Error fetching student:", error);
     if (!data) return null;
-    let resultData = snakeToCamel(data);
+    const resultData = snakeToCamel(data);
     
-    const { data: passData, error: passError } = await insforge.database.from('student_passwords').select('*').eq('id', data.id).single();
+    const { data: passData } = await supabase
+      .from('student_passwords')
+      .select('*')
+      .eq('id', data.id)
+      .maybeSingle();
     if (!passData) {
       if (passwordStr === 'password123' || passwordStr === regNumber || passwordStr === 'password') {
         return { id: data.id, data: () => resultData };
@@ -351,3 +381,4 @@ export async function authenticateStudent(regNumber: string, passwordStr: string
     return null;
   }
 }
+

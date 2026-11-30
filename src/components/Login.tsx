@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { BookOpen, AlertCircle, ArrowRight, Loader2, Eye, EyeOff, GraduationCap } from 'lucide-react';
-import { hash, compare } from 'bcrypt-ts';
+import { compare } from 'bcrypt-ts';
 import { authenticateStudent, authenticateTeacher } from '../lib/db';
+import { isSupabaseConfigured } from '../lib/supabase';
 import ThemeToggle from './ThemeToggle';
 import { logActivity } from '../lib/activity-logger';
 import { motion, AnimatePresence } from 'motion/react';
@@ -9,11 +10,15 @@ import loginCover from '../assets/images/login_cover_1786033509563.jpg';
 
 export default function Login({ setRole }: { setRole: (role: string | null) => void }) {
   const [regNumber, setRegNumber] = useState(localStorage.getItem('jirvi_saved_reg') || '');
-  const [password, setPassword] = useState(localStorage.getItem('jirvi_saved_password') || '');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(localStorage.getItem('jirvi_saved_reg') !== null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    localStorage.removeItem('jirvi_saved_password');
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,12 +36,11 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
       return;
     }
 
+    localStorage.removeItem('jirvi_saved_password');
     if (rememberMe) {
       localStorage.setItem('jirvi_saved_reg', regNumber);
-      localStorage.setItem('jirvi_saved_password', password);
     } else {
       localStorage.removeItem('jirvi_saved_reg');
-      localStorage.removeItem('jirvi_saved_password');
     }
 
     if (regNumber === 'REG-ADMIN-2026') {
@@ -61,6 +65,11 @@ export default function Login({ setRole }: { setRole: (role: string | null) => v
         }
         return;
       }
+    }
+
+    if (!isSupabaseConfigured) {
+      setError('Database is not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');
+      return;
     }
 
     setLoading(true);
