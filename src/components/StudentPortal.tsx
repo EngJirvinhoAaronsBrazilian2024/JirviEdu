@@ -130,14 +130,18 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
-              className="fixed inset-y-0 left-0 w-72 bg-slate-700 dark:bg-[#1a1a1a] text-white flex flex-col shadow-2xl border-r border-slate-600 dark:border-[var(--border-subtle)]"
+              className="fixed inset-y-0 left-0 w-72 bg-[var(--bg-card)] text-[var(--text-main)] flex flex-col shadow-2xl border-r border-[var(--border-subtle)]"
             >
-              <div className="flex items-center justify-between h-20 px-6 border-b border-slate-600 dark:border-[var(--border-subtle)]">
-                <span className="text-xl font-bold text-white flex items-center gap-3 tracking-tight">
-                  <img src="/pwa-192x192.png" alt="JIRVI EDU" className="w-10 h-10 rounded-xl object-cover shrink-0 border border-white/20 shadow-sm bg-white" />
+              <div className="flex items-center justify-between h-20 px-6 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/60 shrink-0">
+                <span className="text-xl font-bold text-[var(--text-main)] flex items-center gap-3 tracking-tight">
+                  <img src="/pwa-192x192.png" alt="JIRVI EDU" className="w-10 h-10 rounded-xl object-cover shrink-0 border border-[var(--border-subtle)] shadow-sm bg-white" />
                   JIRVI EDU
                 </span>
-                <button onClick={() => setSidebarOpen(false)} className="text-slate-300 hover:text-white transition-colors p-2 rounded-full hover:bg-slate-600">
+                <button
+                  onClick={() => setSidebarOpen(false)}
+                  className="text-muted hover:text-[var(--text-main)] transition-colors p-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+                  aria-label="Close navigation menu"
+                >
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -150,18 +154,21 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
                       to={item.href}
                       onClick={() => setSidebarOpen(false)}
                       className={clsx(
-                        current ? 'bg-slate-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-600 hover:text-white font-medium',
+                        current
+                          ? 'bg-blue-600 text-white font-semibold shadow-sm shadow-blue-600/20'
+                          : 'text-muted hover:bg-[var(--bg-app)] hover:text-[var(--text-main)] font-medium',
                         'group flex items-center px-4 py-3 text-sm rounded-xl transition-all duration-200'
                       )}
                     >
-                      <item.icon className={clsx('mr-4 flex-shrink-0 h-5 w-5', current ? 'text-white' : 'text-slate-400 group-hover:text-white')} />
+                      <item.icon className={clsx('mr-4 flex-shrink-0 h-5 w-5', current ? 'text-white' : 'text-muted group-hover:text-[var(--text-main)]')} />
                       {item.name}
                     </Link>
                   );
                 })}
               </nav>
-              <div className="p-6 border-t border-slate-600 dark:border-[var(--border-subtle)] shrink-0">
-                <button onClick={handleLogout} className="flex items-center justify-center w-full px-4 py-3 text-sm font-semibold text-white bg-red-500 hover:bg-red-600 rounded-xl transition-colors shadow-sm">
+              <div className="p-4 sm:p-5 border-t border-[var(--border-subtle)] bg-[var(--bg-app)]/60 shrink-0 space-y-3 pb-safe">
+                <PWAInstallButton className="w-full" />
+                <button onClick={handleLogout} className="flex items-center justify-center w-full px-4 py-3 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors shadow-sm min-h-[44px]">
                   <LogOut className="mr-3 h-4 w-4" />
                   Sign Out
                 </button>
@@ -172,10 +179,10 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
       </AnimatePresence>
 
       {/* Desktop sidebar */}
-      <div className="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-slate-700 dark:bg-[#1a1a1a] text-white overflow-hidden lg:border-r border-slate-600 dark:border-[var(--border-subtle)] shadow-sm print:hidden z-20">
-        <div className="flex items-center h-20 px-8">
-          <span className="text-2xl font-bold text-white flex items-center gap-3 tracking-tight">
-            <img src="/pwa-192x192.png" alt="JIRVI EDU" className="w-10 h-10 rounded-xl object-cover shrink-0 border border-white/20 shadow-sm bg-white" />
+      <div className="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-[var(--bg-card)] text-[var(--text-main)] overflow-hidden lg:border-r border-[var(--border-subtle)] shadow-sm print:hidden z-20">
+        <div className="flex items-center h-20 px-8 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/60 shrink-0">
+          <span className="text-2xl font-bold text-[var(--text-main)] flex items-center gap-3 tracking-tight">
+            <img src="/pwa-192x192.png" alt="JIRVI EDU" className="w-10 h-10 rounded-xl object-cover shrink-0 border border-[var(--border-subtle)] shadow-sm bg-white" />
             JIRVI EDU
           </span>
         </div>
@@ -188,32 +195,33 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
                 key={item.name}
                 to={item.href}
                 className={clsx(
-                  current ? 'bg-slate-600 text-white font-semibold shadow-sm border border-slate-500' : 'text-slate-300 hover:bg-slate-600 hover:text-white font-medium border border-transparent',
-                  'group flex items-center px-4 py-3.5 text-sm rounded-xl transition-all duration-200 relative overflow-hidden'
+                  current
+                    ? 'bg-blue-600 text-white font-semibold shadow-sm shadow-blue-600/20'
+                    : 'text-muted hover:bg-[var(--bg-app)] hover:text-[var(--text-main)] font-medium',
+                  'group flex items-center px-4 py-3.5 text-sm rounded-xl transition-all duration-200'
                 )}
               >
-                {current && <motion.div layoutId="activeNav" className="absolute left-0 w-1 h-8 bg-blue-400 rounded-r-full" />}
-                <item.icon className={clsx('mr-4 flex-shrink-0 h-5 w-5 z-10 relative', current ? 'text-white' : 'text-slate-400 group-hover:text-white')} />
-                <span className="z-10 relative">{item.name}</span>
+                <item.icon className={clsx('mr-4 flex-shrink-0 h-5 w-5', current ? 'text-white' : 'text-muted group-hover:text-[var(--text-main)]')} />
+                <span>{item.name}</span>
               </Link>
             );
           })}
         </nav>
-        <div className="p-6 border-t border-slate-600 dark:border-[var(--border-subtle)] shrink-0">
+        <div className="p-6 border-t border-[var(--border-subtle)] bg-[var(--bg-app)]/60 shrink-0">
           <div className="flex items-center gap-3 mb-4">
             {student?.photoUrl ? (
-              <img src={student.photoUrl} alt="" className="w-10 h-10 rounded-full object-cover border border-slate-500 shadow-sm" />
+              <img src={student.photoUrl} alt="" className="w-10 h-10 rounded-full object-cover border border-[var(--border-subtle)] shadow-sm" />
             ) : (
-              <div className="w-10 h-10 bg-blue-500 text-white rounded-full flex items-center justify-center text-sm font-bold shadow-sm">
+              <div className="w-10 h-10 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 rounded-full flex items-center justify-center text-sm font-bold shadow-sm border border-[var(--border-subtle)]">
                 {student?.fullName?.charAt(0) || 'S'}
               </div>
             )}
             <div className="overflow-hidden">
-              <p className="text-sm font-semibold text-white leading-none mb-1 truncate">{student?.fullName || 'Student'}</p>
-              <p className="text-xs text-slate-300 leading-none font-medium truncate">{student?.regNumber || 'Not Registered'}</p>
+              <p className="text-sm font-semibold text-[var(--text-main)] leading-none mb-1 truncate">{student?.fullName || 'Student'}</p>
+              <p className="text-xs text-muted leading-none font-medium truncate">{student?.regNumber || 'Not Registered'}</p>
             </div>
           </div>
-          <button onClick={handleLogout} className="flex items-center justify-center w-full px-4 py-3 text-sm font-semibold text-white bg-red-500 hover:bg-red-600 rounded-xl transition-colors shadow-sm">
+          <button onClick={handleLogout} className="flex items-center justify-center w-full px-4 py-3 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors shadow-sm">
             <LogOut className="mr-3 h-4 w-4" />
             Sign Out
           </button>
@@ -223,55 +231,55 @@ export default function StudentPortal({ setRole }: { setRole: (role: string | nu
       {/* Main content */}
       <div className="flex-1 lg:pl-72 flex flex-col min-h-screen relative z-10 w-full">
         {/* Top Header */}
-        <header className="sticky top-0 z-30 flex h-20 bg-[var(--bg-card)]/80 backdrop-blur-xl border-b border-[var(--border-subtle)] px-4 sm:px-6 lg:px-8 justify-between items-center shadow-sm print:hidden">
-          <div className="flex items-center lg:hidden">
-            <button onClick={() => setSidebarOpen(true)} className="p-2 -ml-2 text-muted hover:text-[var(--text-main)] rounded-lg hover:bg-[var(--bg-app)] transition-colors">
+        <header className="sticky top-0 z-30 pt-safe bg-[var(--bg-card)]/90 backdrop-blur-xl border-b border-[var(--border-subtle)] px-4 sm:px-6 lg:px-8 shadow-sm print:hidden">
+          <div className="flex items-center justify-between gap-3 sm:gap-4 h-16 lg:h-20">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden min-h-[44px] min-w-[44px] -ml-1.5 flex items-center justify-center text-muted hover:text-[var(--text-main)] rounded-xl hover:bg-[var(--bg-app)] transition-colors shrink-0"
+              aria-label="Open navigation menu"
+            >
               <Menu className="h-6 w-6" />
             </button>
-          </div>
-          
-          <div className="flex-1 flex items-center justify-between lg:justify-end gap-4 lg:gap-6 ml-4 lg:ml-0">
-            {/* Desktop Search */}
-            <HeaderSearch
-              role="student"
-              studentId={student?.id}
-              placeholder="Search courses, assignments, materials..."
-            />
 
-            <div className="flex items-center gap-3 sm:gap-5">
-              <PWAInstallButton />
-              <ThemeToggle />
-              
-              {student?.id && <NotificationBell userId={student.id} />}
+            <div className="flex-1 flex items-center justify-end lg:justify-between gap-2.5 sm:gap-4 min-w-0">
+              <HeaderSearch
+                role="student"
+                studentId={student?.id}
+                placeholder="Search courses, assignments, materials..."
+              />
 
-              <div className="h-8 w-px bg-[var(--border-subtle)] hidden sm:block"></div>
+              <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
+                <PWAInstallButton className="hidden lg:inline-flex" />
+                <ThemeToggle />
 
-              <Link
-                to="/student/id-card"
-                title="Open Digital Student ID Card"
-                className="flex items-center gap-3 cursor-pointer p-1.5 pr-3 rounded-xl border border-transparent hover:border-[var(--border-subtle)] hover:bg-[var(--bg-app)] transition-all"
-              >
-                {student?.photoUrl ? (
-                  <img src={student.photoUrl} alt="" className="w-9 h-9 rounded-full object-cover border-2 border-white dark:border-[var(--border-subtle)] shadow-sm" />
-                ) : (
-                  <div className="w-9 h-9 bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 rounded-full flex items-center justify-center text-sm font-bold border-2 border-white dark:border-[var(--border-subtle)] shadow-sm">
-                    {student?.fullName?.charAt(0) || 'S'}
+                {student?.id && <NotificationBell userId={student.id} />}
+
+                <div className="h-7 w-px bg-[var(--border-subtle)] hidden lg:block"></div>
+
+                <Link
+                  to="/student/id-card"
+                  title="Open Digital Student ID Card"
+                  className="min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center lg:justify-start gap-3 cursor-pointer p-0.5 lg:p-1 lg:pr-3 rounded-full lg:rounded-xl border border-transparent hover:border-[var(--border-subtle)] hover:bg-[var(--bg-app)] transition-all shrink-0"
+                >
+                  {student?.photoUrl ? (
+                    <img src={student.photoUrl} alt="" className="w-9 h-9 rounded-full object-cover border-2 border-white dark:border-[var(--border-subtle)] shadow-sm shrink-0" />
+                  ) : (
+                    <div className="w-9 h-9 bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 rounded-full flex items-center justify-center text-sm font-bold border-2 border-white dark:border-[var(--border-subtle)] shadow-sm shrink-0">
+                      {student?.fullName?.charAt(0) || 'S'}
+                    </div>
+                  )}
+                  <div className="hidden lg:block text-left">
+                    <p className="text-sm font-semibold text-[var(--text-main)] leading-none mb-1">{student?.fullName || 'Student'}</p>
+                    <p className="text-xs text-muted leading-none font-medium">{student?.regNumber || 'Not Registered'}</p>
                   </div>
-                )}
-                <div className="hidden sm:block text-left">
-                  <p className="text-sm font-semibold text-[var(--text-main)] leading-none mb-1">{student?.fullName || 'Student'}</p>
-                  <p className="text-xs text-muted leading-none font-medium">{student?.regNumber || 'Not Registered'}</p>
-                </div>
-              </Link>
-              
-              <button onClick={handleLogout} className="lg:hidden p-2.5 rounded-full bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-900/30 text-red-600 hover:bg-red-100 transition-colors shadow-sm">
-                <LogOut className="h-5 w-5" />
-              </button>
+                </Link>
+              </div>
             </div>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full pb-20">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full pb-8">
           <AnimatePresence mode="wait">
             <motion.div
               key={location.pathname}

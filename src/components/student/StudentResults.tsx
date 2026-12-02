@@ -132,6 +132,25 @@ export default function StudentResults({ student }: { student: Student | null })
           const modItems: ResultItem[] = [...cwSubs];
           const examEntry = gb?.entries?.[student.id];
           let examPct: number | null = null;
+          let manualCwPct: number | null = null;
+
+          if (gb && examEntry && examEntry.courseworkMark !== undefined && examEntry.courseworkMark !== null) {
+            const maxCw = Number(gb.maxCourseworkMarks) > 0 ? Number(gb.maxCourseworkMarks) : 100;
+            const boundedCw = Math.max(0, Math.min(Number(examEntry.courseworkMark), maxCw));
+            manualCwPct = Math.round(((boundedCw / maxCw) * 100) * 10) / 10;
+            if (cwSubs.length === 0) {
+              modItems.push({
+                mod: m,
+                asn: { id: `${gb.id}_cw`, title: 'Coursework Assessment', marks: maxCw },
+                sub: {
+                  grade: boundedCw,
+                  feedback: examEntry.comment || '',
+                  submittedAt: examEntry.updatedAt || gb.updatedAt || Date.now(),
+                },
+                isExam: false,
+              });
+            }
+          }
 
           if (gb && examEntry && examEntry.examMark !== undefined && examEntry.examMark !== null) {
             const maxExam = Number(gb.maxExamMarks) > 0 ? Number(gb.maxExamMarks) : 100;
@@ -153,7 +172,12 @@ export default function StudentResults({ student }: { student: Student | null })
           if (modItems.length > 0) {
             const cwEarned = cwSubs.reduce((acc, r) => acc + (Number(r.sub.grade) || 0), 0);
             const cwTotal = cwSubs.reduce((acc, r) => acc + (Number(r.asn.marks) || 0), 0);
-            const courseworkPct = cwTotal > 0 ? Math.round(((cwEarned / cwTotal) * 100) * 10) / 10 : null;
+            const courseworkPct =
+              manualCwPct !== null
+                ? manualCwPct
+                : cwTotal > 0
+                ? Math.round(((cwEarned / cwTotal) * 100) * 10) / 10
+                : null;
 
             const cwWeight = gb?.courseworkWeight ?? 40;
             const examWeight = gb?.examWeight ?? 60;

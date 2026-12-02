@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Download, Share, PlusSquare, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
-export default function PWAInstallButton() {
+import clsx from 'clsx';
+
+export default function PWAInstallButton({ className }: { className?: string }) {
   const { isInstallable, isInstalled, isIOS, promptInstall } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
@@ -22,7 +24,10 @@ export default function PWAInstallButton() {
       <button
         type="button"
         onClick={handleClick}
-        className="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+        className={clsx(
+          'inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors cursor-pointer whitespace-nowrap',
+          className
+        )}
         title="Install JIRVI EDU app"
         aria-label="Install JIRVI EDU app"
       >

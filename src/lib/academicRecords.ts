@@ -19,6 +19,7 @@ export interface AttendanceSession extends AttendanceSessionPayload {
 }
 
 export interface GradebookEntry {
+  courseworkMark?: number;
   examMark?: number;
   comment?: string;
   updatedAt: number;
@@ -26,6 +27,7 @@ export interface GradebookEntry {
 
 export interface ModuleGradebookPayload {
   examTitle: string;
+  maxCourseworkMarks?: number;
   maxExamMarks: number;
   courseworkWeight: number;
   examWeight: number;
@@ -123,6 +125,7 @@ export async function fetchModuleGradebook(moduleId: string): Promise<ModuleGrad
         id: gbId,
         moduleId,
         examTitle: parsed.examTitle || 'Final Exam',
+        maxCourseworkMarks: Number(parsed.maxCourseworkMarks) > 0 ? Number(parsed.maxCourseworkMarks) : 100,
         maxExamMarks: Number(parsed.maxExamMarks) > 0 ? Number(parsed.maxExamMarks) : 100,
         courseworkWeight: parsed.courseworkWeight ?? 40,
         examWeight: parsed.examWeight ?? 60,
@@ -136,6 +139,7 @@ export async function fetchModuleGradebook(moduleId: string): Promise<ModuleGrad
     id: gbId,
     moduleId,
     examTitle: 'Final Exam',
+    maxCourseworkMarks: 100,
     maxExamMarks: 100,
     courseworkWeight: 40,
     examWeight: 60,
@@ -153,6 +157,10 @@ export async function saveModuleGradebook(moduleId: string, payload: ModuleGrade
     content: JSON.stringify(payload),
     createdAt: payload.updatedAt || Date.now(),
   });
+}
+
+export async function deleteModuleGradebook(moduleId: string): Promise<void> {
+  await deleteDoc(doc(db, 'announcements', `gb_${moduleId}`));
 }
 
 export function getLetterGrade(percent: number): { letter: string; remarks: string; gradePoint: number } {

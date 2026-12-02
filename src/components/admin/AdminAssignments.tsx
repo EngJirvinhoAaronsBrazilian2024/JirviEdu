@@ -95,7 +95,8 @@ export default function AdminAssignments({ assignedModules }: { assignedModules?
       try {
         const subsSnap = await getDocs(collection(db, `modules/${selectedModule}/assignments/${id}/submissions`));
         for (const subDoc of subsSnap.docs) {
-          await deleteDoc(doc(db, `modules/${selectedModule}/assignments/${id}/submissions`, subDoc.id));
+          const sData = subDoc.data() as any;
+          await deleteDoc(doc(db, `modules/${selectedModule}/assignments/${id}/submissions`, sData.studentId || subDoc.id));
         }
         await deleteDoc(doc(db, `modules/${selectedModule}/assignments`, id));
         setAssignments(prev => prev.filter(ast => ast.id !== id));
@@ -343,7 +344,7 @@ export default function AdminAssignments({ assignedModules }: { assignedModules?
 }
 
 function AssignmentSubmissions({ moduleId, assignment, onBack }: { moduleId: string, assignment: any, onBack: () => void }) {
-  const { toast } = useUI();
+  const { toast, confirm } = useUI();
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [students, setStudents] = useState<Record<string, any>>({});
   
@@ -428,6 +429,26 @@ function AssignmentSubmissions({ moduleId, assignment, onBack }: { moduleId: str
       toast.success('Grade and feedback saved.');
     } catch (e: any) {
       toast.error("Failed to update grade.");
+    }
+  };
+
+  const handleDeleteSubmission = async (sub: any, studentName: string) => {
+    const ok = await confirm({
+      title: 'Delete Submission',
+      message: `Permanently delete ${studentName}'s submission for "${assignment.title}"?`,
+      confirmText: 'Delete Submission',
+      variant: 'danger',
+    });
+    if (!ok) return;
+
+    try {
+      const sid = sub.studentId || sub.id;
+      await deleteDoc(doc(db, `modules/${moduleId}/assignments/${assignment.id}/submissions`, sid));
+      setSubmissions(prev => prev.filter(item => (item.studentId || item.id) !== sid));
+      toast.success('Submission deleted.');
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err?.message || 'Failed to delete submission.');
     }
   };
 
@@ -557,12 +578,23 @@ function AssignmentSubmissions({ moduleId, assignment, onBack }: { moduleId: str
                         </button>
                       </div>
                     ) : (
-                      <button 
-                        onClick={() => startGrading(sub)} 
-                        className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-bold text-xs"
-                      >
-                        {sub.grade !== undefined ? 'Edit Grade' : 'Grade Submission'}
-                      </button>
+                      <div className="flex items-center justify-end gap-2">
+                        <button 
+                          onClick={() => startGrading(sub)} 
+                          className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-bold text-xs px-2.5 py-1.5 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors cursor-pointer"
+                        >
+                          {sub.grade !== undefined ? 'Edit Grade' : 'Grade Submission'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSubmission(sub, student.fullName)}
+                          title="Delete submission"
+                          aria-label={`Delete submission from ${student.fullName}`}
+                          className="p-1.5 rounded-lg text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     )}
                   </td>
                 </tr>

@@ -10,6 +10,7 @@ import {
   Search,
   Loader2,
   Inbox,
+  Trash2,
 } from 'lucide-react';
 import clsx from 'clsx';
 import {
@@ -18,6 +19,7 @@ import {
   fetchModuleQaThreads,
   replyToQaThread,
   updateQaThreadStatus,
+  deleteQaThread,
 } from '../../lib/academicRecords';
 import { useUI } from '../UIProvider';
 import { TableSkeleton } from '../Skeleton';
@@ -60,7 +62,7 @@ export default function InstructorQA({
   responderName,
   responderRole,
 }: InstructorQAProps) {
-  const { toast } = useUI();
+  const { toast, confirm } = useUI();
   const [modules, setModules] = useState<Module[]>([]);
   const [threads, setThreads] = useState<QaThread[]>([]);
   const [loading, setLoading] = useState(true);
@@ -163,6 +165,25 @@ export default function InstructorQA({
       toast.success(nextStatus === 'resolved' ? 'Marked as resolved.' : 'Reopened thread.');
     } catch (err: any) {
       toast.error(err?.message || 'Failed to update status.');
+    }
+  };
+
+  const handleDeleteThread = async (thread: QaThread) => {
+    const ok = await confirm({
+      title: 'Delete Q&A Thread',
+      message: `Permanently delete "${thread.subject}" from ${thread.studentName}?`,
+      confirmText: 'Delete Thread',
+      variant: 'danger',
+    });
+    if (!ok) return;
+
+    try {
+      await deleteQaThread(thread.id);
+      setThreads((prev) => prev.filter((t) => t.id !== thread.id));
+      if (activeThreadId === thread.id) setActiveThreadId(null);
+      toast.success('Q&A thread deleted.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delete Q&A thread.');
     }
   };
 
@@ -317,7 +338,7 @@ export default function InstructorQA({
                       </h2>
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0">
                       <StatusLabel status={activeThread.status} />
                       <button
                         type="button"
@@ -326,6 +347,17 @@ export default function InstructorQA({
                       >
                         {activeThread.status === 'resolved' ? 'Reopen' : 'Mark Resolved'}
                       </button>
+                      {responderRole === 'admin' && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteThread(activeThread)}
+                          title="Delete Q&A thread"
+                          aria-label="Delete Q&A thread"
+                          className="p-1.5 rounded-lg border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
 

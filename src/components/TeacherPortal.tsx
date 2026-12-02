@@ -127,8 +127,8 @@ export default function TeacherPortal({ setRole }: { setRole: (role: string | nu
                   );
                 })}
               </div>
-              <div className="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-app)] shrink-0">
-                <div className="flex items-center mb-4 px-2">
+              <div className="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-app)] shrink-0 space-y-3 pb-safe">
+                <div className="flex items-center mb-1 px-1">
                   {teacher?.photoUrl ? (
                     <img src={teacher.photoUrl} alt="" className="w-10 h-10 rounded-full object-cover mr-3 border border-[var(--border-subtle)]" />
                   ) : (
@@ -141,11 +141,12 @@ export default function TeacherPortal({ setRole }: { setRole: (role: string | nu
                     <p className="text-xs text-muted font-medium truncate">{teacher?.email || 'Teacher Portal'}</p>
                   </div>
                 </div>
+                <PWAInstallButton className="w-full" />
                 <button 
                   onClick={handleLogout}
-                  className="w-full flex items-center px-4 py-3 text-sm font-bold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors"
+                  className="w-full flex items-center justify-center px-4 py-3 text-sm font-bold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors min-h-[44px]"
                 >
-                  <LogOut className="w-5 h-5 mr-3" />
+                  <LogOut className="w-5 h-5 mr-2" />
                   Logout
                 </button>
               </div>
@@ -205,28 +206,30 @@ export default function TeacherPortal({ setRole }: { setRole: (role: string | nu
       </div>
 
       <div className="lg:pl-72 flex flex-col flex-1 min-h-screen">
-        <header className="sticky top-0 z-30 flex items-center justify-between h-20 px-4 sm:px-6 lg:px-8 bg-[var(--bg-app)]/80 backdrop-blur-md border-b border-[var(--border-strong)] print:hidden">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="p-2 -ml-2 text-muted hover:text-[var(--text-main)] lg:hidden bg-[var(--bg-card)] rounded-xl border border-[var(--border-strong)]"
-          >
-            <Menu className="w-6 h-6" />
-          </button>
-          
-          <div className="flex-1 lg:hidden flex justify-center">
-            <span className="font-bold text-lg text-[var(--text-main)]">JIRVI EDU</span>
-          </div>
+        <header className="sticky top-0 z-30 pt-safe px-4 sm:px-6 lg:px-8 bg-[var(--bg-app)]/90 backdrop-blur-xl border-b border-[var(--border-strong)] print:hidden">
+          <div className="flex items-center justify-between gap-3 sm:gap-4 h-16 lg:h-20">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden min-h-[44px] min-w-[44px] -ml-1.5 flex items-center justify-center text-muted hover:text-[var(--text-main)] rounded-xl hover:bg-[var(--bg-card)] transition-colors shrink-0"
+              aria-label="Open navigation menu"
+            >
+              <Menu className="w-6 h-6" />
+            </button>
 
-          <HeaderSearch
-            role="teacher"
-            assignedModules={teacher?.assignedModules}
-            placeholder="Search modules, assignments, materials..."
-          />
+            <div className="flex-1 flex items-center justify-end lg:justify-between gap-2.5 sm:gap-4 min-w-0">
+              <HeaderSearch
+                role="teacher"
+                assignedModules={teacher?.assignedModules}
+                placeholder="Search modules, assignments, materials..."
+              />
 
-          <div className="flex items-center gap-3 ml-auto">
-            <PWAInstallButton />
-            <ThemeToggle />
-            {teacher?.id && <NotificationBell userId={teacher.id} />}
+              <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
+                <PWAInstallButton className="hidden lg:inline-flex" />
+                <ThemeToggle />
+                {teacher?.id && <NotificationBell userId={teacher.id} />}
+              </div>
+            </div>
           </div>
         </header>
 

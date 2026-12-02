@@ -70,8 +70,11 @@ export default function NotificationBell({ userId }: { userId: string }) {
   return (
     <div className="relative" ref={dropdownRef}>
       <button 
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="p-2.5 rounded-full bg-[var(--bg-app)] border border-[var(--border-subtle)] text-muted hover:text-[var(--text-main)] hover:border-[var(--border-strong)] transition-all shadow-sm relative"
+        className="min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-full bg-[var(--bg-app)] border border-[var(--border-subtle)] text-muted hover:text-[var(--text-main)] hover:border-[var(--border-strong)] transition-all shadow-sm relative cursor-pointer shrink-0"
+        aria-label="Notifications"
+        title="Notifications"
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
@@ -82,7 +85,7 @@ export default function NotificationBell({ userId }: { userId: string }) {
       </button>
 
       {isOpen && (
-        <div className="fixed inset-x-4 top-[70px] sm:absolute sm:inset-auto sm:right-0 sm:mt-2 sm:w-96 bg-[var(--bg-card)] rounded-xl shadow-2xl sm:shadow-lg border border-[var(--border-subtle)] overflow-hidden z-50 max-h-[80vh] flex flex-col">
+        <div className="fixed inset-x-4 top-[calc(3.75rem+env(safe-area-inset-top,0px))] sm:absolute sm:inset-auto sm:top-full sm:right-0 sm:mt-2 sm:w-96 bg-[var(--bg-card)] rounded-xl shadow-2xl sm:shadow-lg border border-[var(--border-subtle)] overflow-hidden z-50 max-h-[80vh] flex flex-col">
           <div className="p-4 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--bg-app)] shrink-0">
             <h3 className="font-bold text-[var(--text-main)]">Notifications</h3>
             {unreadCount > 0 && (

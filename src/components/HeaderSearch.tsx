@@ -75,6 +75,7 @@ export default function HeaderSearch({
       { id: 'p-mat', title: 'Materials', subtitle: 'Course materials & files', category: 'Page', route: '/admin/materials' },
       { id: 'p-qa', title: 'Student Q&A Inbox', subtitle: 'Review & reply to student questions', category: 'Page', route: '/admin/qa' },
       { id: 'p-log', title: 'Activity Logs', subtitle: 'Recent system activity', category: 'Page', route: '/admin/activity-logs' },
+      { id: 'p-dat', title: 'Data Manager & Delete Center', subtitle: 'Inspect and delete any app records or categories', category: 'Page', route: '/admin/data-manager' },
       { id: 'p-set', title: 'Admin Settings & Reset Queue', subtitle: 'One-click password resets & admin credentials', category: 'Page', route: '/admin/settings' },
     ];
   }, [role]);
@@ -225,85 +226,206 @@ export default function HeaderSearch({
     }
   };
 
-  return (
-    <div ref={containerRef} className="hidden lg:flex flex-1 max-w-md relative mr-auto">
-      <div className="relative w-full">
-        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-          <Search className="h-5 w-5 text-muted" />
-        </div>
-        <input
-          type="text"
-          value={queryText}
-          onFocus={() => {
-            setIsOpen(true);
-            loadSearchIndex();
-          }}
-          onChange={(e) => {
-            setQueryText(e.target.value);
-            setIsOpen(true);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              setIsOpen(false);
-            } else if (e.key === 'Enter' && results.length > 0) {
-              e.preventDefault();
-              handleSelect(results[0]);
-            }
-          }}
-          className="block w-full pl-10 pr-9 py-2.5 border border-[var(--border-strong)] rounded-xl leading-5 bg-[var(--bg-app)] text-[var(--text-main)] placeholder-muted focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all sm:text-sm shadow-inner"
-          placeholder={placeholder}
-          aria-label={placeholder}
-        />
-        {queryText && (
-          <button
-            type="button"
-            onClick={() => setQueryText('')}
-            className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted hover:text-[var(--text-main)]"
-            aria-label="Clear search"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
-      </div>
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileInputRef = useRef<HTMLInputElement>(null);
 
-      {isOpen && (
-        <div className="absolute left-0 right-0 top-full mt-2 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-2xl shadow-2xl overflow-hidden z-50">
-          <div className="px-3.5 py-2 border-b border-[var(--border-subtle)] bg-[var(--bg-app)] flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted">
-            <span>{queryText.trim() ? 'Search Results' : 'Quick Navigation'}</span>
-            {loading && <span>Syncing...</span>}
+  useEffect(() => {
+    if (mobileOpen) {
+      loadSearchIndex();
+      setTimeout(() => mobileInputRef.current?.focus(), 60);
+    }
+  }, [mobileOpen]);
+
+  const handleSelectItem = (item: SearchResultItem) => {
+    setIsOpen(false);
+    setMobileOpen(false);
+    setQueryText('');
+    navigate(item.route);
+  };
+
+  return (
+    <>
+      {/* Mobile Search Trigger Button */}
+      <button
+        type="button"
+        onClick={() => setMobileOpen(true)}
+        className="lg:hidden min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-full bg-[var(--bg-app)] border border-[var(--border-subtle)] text-muted hover:text-[var(--text-main)] hover:border-[var(--border-strong)] transition-all shadow-sm cursor-pointer shrink-0"
+        aria-label="Search"
+        title="Search"
+      >
+        <Search className="w-5 h-5" />
+      </button>
+
+      {/* Mobile Expandable Search Overlay */}
+      {mobileOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs"
+          onClick={() => setMobileOpen(false)}
+        >
+          <div
+            className="bg-[var(--bg-card)] border-b border-[var(--border-strong)] shadow-2xl pt-safe"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 p-3">
+              <div className="relative flex-1">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <Search className="h-4 w-4 text-muted" />
+                </div>
+                <input
+                  ref={mobileInputRef}
+                  type="text"
+                  value={queryText}
+                  onChange={(e) => setQueryText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setMobileOpen(false);
+                    } else if (e.key === 'Enter' && results.length > 0) {
+                      e.preventDefault();
+                      handleSelectItem(results[0]);
+                    }
+                  }}
+                  className="block w-full pl-9 pr-8 py-2.5 border border-[var(--border-strong)] rounded-xl bg-[var(--bg-app)] text-[var(--text-main)] placeholder-muted focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                  placeholder={placeholder}
+                  aria-label={placeholder}
+                />
+                {queryText && (
+                  <button
+                    type="button"
+                    onClick={() => setQueryText('')}
+                    className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted hover:text-[var(--text-main)]"
+                    aria-label="Clear search"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                className="px-3 py-2.5 text-sm font-bold text-muted hover:text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+
+            <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-app)] px-4 py-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted">
+              <span>{queryText.trim() ? 'Search Results' : 'Quick Navigation'}</span>
+              {loading && <span>Syncing...</span>}
+            </div>
+
+            {results.length === 0 ? (
+              <div className="p-6 text-center text-sm text-muted">
+                No matches found for "{queryText}"
+              </div>
+            ) : (
+              <div className="max-h-[60vh] overflow-y-auto divide-y divide-[var(--border-subtle)]">
+                {results.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectItem(item)}
+                    className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-[var(--bg-app)] transition-colors cursor-pointer"
+                  >
+                    <div className="w-9 h-9 rounded-lg bg-[var(--bg-app)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0">
+                      {getCategoryIcon(item.category)}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-bold text-[var(--text-main)] truncate">
+                        {item.title}
+                      </p>
+                      <p className="text-xs text-muted truncate">{item.subtitle}</p>
+                    </div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted shrink-0">
+                      {item.category}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          {results.length === 0 ? (
-            <div className="p-6 text-center text-sm text-muted">
-              No matches found for "{queryText}"
-            </div>
-          ) : (
-            <div className="max-h-80 overflow-y-auto divide-y divide-[var(--border-subtle)]">
-              {results.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelect(item)}
-                  className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-[var(--bg-app)] transition-colors group cursor-pointer"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-[var(--bg-app)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0">
-                    {getCategoryIcon(item.category)}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-[var(--text-main)] truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
-                      {item.title}
-                    </p>
-                    <p className="text-xs text-muted truncate">{item.subtitle}</p>
-                  </div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--bg-app)] text-muted border border-[var(--border-subtle)]">
-                    {item.category}
-                  </span>
-                  <ArrowRight className="w-4 h-4 text-muted opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       )}
-    </div>
+
+      {/* Desktop Inline Search */}
+      <div ref={containerRef} className="hidden lg:flex flex-1 max-w-md relative mr-auto">
+        <div className="relative w-full">
+          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+            <Search className="h-5 w-5 text-muted" />
+          </div>
+          <input
+            type="text"
+            value={queryText}
+            onFocus={() => {
+              setIsOpen(true);
+              loadSearchIndex();
+            }}
+            onChange={(e) => {
+              setQueryText(e.target.value);
+              setIsOpen(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setIsOpen(false);
+              } else if (e.key === 'Enter' && results.length > 0) {
+                e.preventDefault();
+                handleSelect(results[0]);
+              }
+            }}
+            className="block w-full pl-10 pr-9 py-2.5 border border-[var(--border-strong)] rounded-xl leading-5 bg-[var(--bg-app)] text-[var(--text-main)] placeholder-muted focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all sm:text-sm shadow-inner"
+            placeholder={placeholder}
+            aria-label={placeholder}
+          />
+          {queryText && (
+            <button
+              type="button"
+              onClick={() => setQueryText('')}
+              className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted hover:text-[var(--text-main)]"
+              aria-label="Clear search"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {isOpen && (
+          <div className="absolute left-0 right-0 top-full mt-2 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-2xl shadow-2xl overflow-hidden z-50">
+            <div className="px-3.5 py-2 border-b border-[var(--border-subtle)] bg-[var(--bg-app)] flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted">
+              <span>{queryText.trim() ? 'Search Results' : 'Quick Navigation'}</span>
+              {loading && <span>Syncing...</span>}
+            </div>
+            {results.length === 0 ? (
+              <div className="p-6 text-center text-sm text-muted">
+                No matches found for "{queryText}"
+              </div>
+            ) : (
+              <div className="max-h-80 overflow-y-auto divide-y divide-[var(--border-subtle)]">
+                {results.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelect(item)}
+                    className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-[var(--bg-app)] transition-colors group cursor-pointer"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-[var(--bg-app)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0">
+                      {getCategoryIcon(item.category)}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-bold text-[var(--text-main)] truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                        {item.title}
+                      </p>
+                      <p className="text-xs text-muted truncate">{item.subtitle}</p>
+                    </div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--bg-app)] text-muted border border-[var(--border-subtle)]">
+                      {item.category}
+                    </span>
+                    <ArrowRight className="w-4 h-4 text-muted opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </>
   );
 }
